@@ -1,0 +1,157 @@
+"""Run with: python -m unittest"""
+import io
+import os
+import re
+import tempfile
+import unittest
+from unittest import mock
+
+os.environ["SECOND_LIFE_DATA"] = tempfile.mkdtemp()  # must be set before app is imported
+
+from PIL import Image  # noqa: E402
+
+import seed  # noqa: E402
+from app import app, one, rows  # noqa: E402
+from logic import assess, haul_radius, match, price_range, score_answers  # noqa: E402
+
+BEST = dict(age="new", connection="loose", dismantling="hand", condition=["cracks", "edges", "water", "dimensions", "usage"], handling="covered", maintenance="maintained")
+
+
+class Logic(unittest.TestCase):
+    def test_scores_and_results(self):
+        self.assertGreaterEqual(assess("bricks", BEST)[0], 99)
+        self.assertEqual(sum(top for _, _, top in score_answers("wood", BEST)), 100)
+        self.assertEqual(assess("bricks", {**BEST, "condition": ["edges", "water", "dimensions", "usage"]})[1], "needs_inspection")
+        worst = dict(age="aged", connection="welded", dismantling="demolition", condition=[], handling="pile", maintenance="unknown")
+        self.assertEqual(assess("wood", worst)[1], "not_recommended")
+
+    def test_photo_report_can_only_hold_back_a_listing(self):
+        report = dict(shows_material=True, material="bricks", condition_score=100, severe_damage=False)
+        self.assertEqual(assess("bricks", BEST, report)[1], "reusable")
+        for change in (dict(severe_damage=True), dict(material="wood"), dict(shows_material=False)):
+            self.assertEqual(assess("bricks", BEST, {**report, **change})[1], "needs_inspection")
+        self.assertEqual(assess("bricks", BEST, {"error": "off"}), assess("bricks", BEST))
+
+    def test_match_splits_an_order_and_reports_what_is_missing(self):
+        batch = dict(material="wood", price=100)
+        pool = [dict(batch, id=1, score=90, quantity=30, distance=4), dict(batch, id=2, score=70, quantity=25, distance=8),
+                dict(batch, id=3, score=95, quantity=99, distance=80), dict(batch, id=4, score=50, quantity=99, distance=1)]
+        need = dict(material="wood", quantity=50, min_grade="B")
+        picks, short = match(need, pool, 50)
+        self.assertEqual([(p["id"], p["take"]) for p in picks], [(1, 30), (2, 20)])
+        self.assertEqual(short, 0)
+        self.assertEqual(match({**need, "quantity": 60}, pool, 50)[1], 5)
+
+    def test_price_and_radius(self):
+        self.assertLess(price_range("wood", 40)[1], price_range("wood", 95)[1])
+        self.assertGreater(price_range("wood", 90, [900, 900, 900])[0], price_range("wood", 90)[0])
+        self.assertTrue(5 <= haul_radius("bricks", 10, 0) < haul_radius("steel", 100, 350) <= 200)
+
+
+class Site(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        with app.app_context():
+            seed.seed()
+
+    def setUp(self):
+        no_ai = mock.patch("ai._ask", return_value={"error": "AI is off in tests."})
+        no_ai.start()
+        self.addCleanup(no_ai.stop)
+
+    def login(self, who):
+        c = app.test_client()
+        self.assertEqual(self.post(c, "/login", email=f"{who}@demo.test", password=seed.PASSWORD).status_code, 302)
+        return c
+
+    def post(self, c, url, **data):
+        with c.session_transaction() as s:
+            s.setdefault("csrf", "t")
+            data["csrf"] = s["csrf"]
+        return c.post(url, data=data, content_type="multipart/form-data")
+
+    def db(self, sql, *args):
+        with app.app_context():
+            return one(sql, *args)
+
+    def new_batch(self, c, **change):
+        data = {**BEST, "material": "bricks", "title": "Test batch", "quantity": 10, **change}
+        return int(self.post(c, "/app/assessments/new", **data).location.rsplit("/", 1)[1])
+
+    def test_every_page_opens(self):
+        admin, guest = self.login("admin"), app.test_client()
+        self.post(admin, "/app/projects", description="a dog house")
+        public = {"/", "/about", "/how-it-works", "/marketplace", "/workers", "/login", "/signup"}
+        for rule in app.url_map.iter_rules():
+            if "GET" in rule.methods and not rule.arguments:
+                self.assertEqual(admin.get(rule.rule).status_code, 200, rule.rule)
+                self.assertEqual(guest.get(rule.rule).status_code, 200 if rule.rule in public else 302, rule.rule)
+        token = self.db("SELECT token FROM assessments")["token"]
+        for url in ("/marketplace/1", f"/passport/{token}", "/marketplace?q=door&near=Mysuru&radius=200&grade=B&sort=price"):
+            self.assertEqual(guest.get(url).status_code, 200, url)
+        for url in ("/app/assessments/1", "/app/projects/1"):
+            self.assertEqual(admin.get(url).status_code, 200, url)
+
+    def test_access_rules(self):
+        buyer, engineer = self.login("buyer"), self.login("engineer")
+        for url in ("/admin", "/admin/users", "/admin/listings", "/admin/inspections"):
+            self.assertEqual(buyer.get(url).status_code, 403, url)
+        self.assertEqual(engineer.get("/admin/inspections").status_code, 200)
+        self.assertEqual(engineer.get("/admin/users").status_code, 403)
+        self.assertEqual(buyer.get("/app/assessments/1").status_code, 404)
+        self.assertEqual(buyer.post("/logout", data={"csrf": "wrong"}).status_code, 400)
+        self.assertEqual(self.post(app.test_client(), "/login?next=//evil.test", email="buyer@demo.test", password=seed.PASSWORD).location, "/app/dashboard")
+
+    def test_sign_up_never_grants_a_role(self):
+        c = app.test_client()
+        self.post(c, "/signup", name="New", email="new@demo.test", password="long enough", kind="individual", city="Pune", role="admin")
+        self.assertEqual(self.db("SELECT role FROM users WHERE email='new@demo.test'")["role"], "user")
+
+    def test_sell_a_whole_batch(self):
+        seller, admin, buyer = self.login("seller"), self.login("admin"), self.login("buyer")
+        photo = io.BytesIO()
+        Image.new("RGB", (40, 40), "red").save(photo, "PNG")
+        photo.seek(0)
+        a = self.new_batch(seller, photos=(photo, "x.png"))
+        self.assertIn("AI is off in tests.", seller.get(f"/app/assessments/{a}").text)
+        self.post(seller, f"/app/assessments/{a}/list", price=7)
+        l = self.db("SELECT id FROM listings WHERE assessment_id=?", a)["id"]
+        self.assertEqual(buyer.get(f"/marketplace/{l}").status_code, 404)
+        self.post(admin, "/admin/listings", id=l, action="live")
+        self.assertEqual(buyer.get(f"/marketplace/{l}").status_code, 200)
+        for _ in range(2):
+            self.post(buyer, f"/marketplace/{l}/request", quantity=10)
+        self.assertNotIn("seller@demo.test", buyer.get("/app/requests").text)
+        with app.app_context():
+            first, second = [r["id"] for r in rows("SELECT id FROM requests WHERE listing_id=? ORDER BY id", l)]
+        self.assertEqual(self.post(buyer, f"/app/requests/{first}", action="accepted").status_code, 404)
+        self.assertEqual(self.post(seller, f"/app/requests/{first}", action="accepted").status_code, 302)
+        self.assertEqual(self.post(seller, f"/app/requests/{second}", action="accepted").status_code, 409)  # nothing left
+        self.assertEqual(self.db("SELECT status FROM requests WHERE id=?", second)["status"], "pending")
+        self.assertEqual(self.db("SELECT status, quantity FROM listings WHERE id=?", l), {"status": "sold", "quantity": 0})
+        self.assertIn("seller@demo.test", buyer.get("/app/requests").text)
+        passport = app.test_client().get(f"/passport/{self.db('SELECT token FROM assessments WHERE id=?', a)['token']}").text
+        self.assertRegex(passport, r"Current owner</dt><dd>Demo Buyer")
+
+    def test_inspection_opens_the_way_to_list(self):
+        seller, engineer = self.login("seller"), self.login("engineer")
+        a = self.new_batch(seller, condition=["edges"])
+        self.assertEqual(self.post(seller, f"/app/assessments/{a}/list", price=7).status_code, 400)
+        self.post(engineer, "/admin/inspections", id=a, verdict="reusable", note="Only hairline marks.")
+        self.assertEqual(self.post(seller, f"/app/assessments/{a}/list", price=7).status_code, 302)
+
+    def test_bad_input(self):
+        c = self.login("seller")
+        good = {**BEST, "material": "bricks", "title": "x", "quantity": 1}
+        for change in (dict(quantity=0), dict(quantity="many"), dict(material="gold"), dict(age=""), dict(photos=(io.BytesIO(b"not a photo"), "x.jpg"))):
+            self.assertEqual(self.post(c, "/app/assessments/new", **{**good, **change}).status_code, 400, change)
+
+    def test_project_builder_recommends_batches(self):
+        c = self.login("buyer")
+        page = c.get(self.post(c, "/app/projects", description="I want a treehouse").location).text
+        self.assertIn("standard list", page)
+        self.assertRegex(re.sub(r"\s+", " ", page), r"Recommended:</b> .*covers? all 50")
+
+
+if __name__ == "__main__":
+    unittest.main()

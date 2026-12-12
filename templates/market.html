@@ -1,0 +1,14 @@
+{% extends 'base.html' %}{% import '_m.html' as m with context %}{% block title %}Marketplace | Second Life{% endblock %}
+{% block main %}<div class="wrap page"><h1>Marketplace</h1>
+<form class="filters panel" method="get">
+  <label class="wide">Search<input name="q" type="search" value="{{ request.args.get('q', '') }}" placeholder="doors, red bricks, roof tiles"></label>
+  <label>Material<select name="material"><option value="">Any</option>{% for k, v in MATERIALS.items() %}<option value="{{ k }}"{{ ' selected' if request.args.get('material') == k }}>{{ v.label }}</option>{% endfor %}</select></label>
+  <label>Lowest grade<select name="grade"><option value="">Any</option>{% for x in GRADES[:3] %}<option{{ ' selected' if request.args.get('grade') == x }}>{{ x }}</option>{% endfor %}</select></label>
+  <label>Quantity needed<input name="quantity" type="number" min="1" max="1000000" value="{{ request.args.get('quantity', '') }}"></label>
+  <label>Highest price (₹)<input name="max_price" type="number" min="0" max="10000000" value="{{ request.args.get('max_price', '') }}"></label>
+  <label>Near<select name="near"><option value="all">Anywhere</option>{% for c in CITIES %}<option{{ ' selected' if c == near }}>{{ c }}</option>{% endfor %}</select></label>
+  <label>Within (km)<input name="radius" type="number" min="1" max="5000" value="{{ request.args.get('radius', '') }}"></label>
+  <label>Sort by<select name="sort">{% for v, t in [('near', 'Nearest'), ('price', 'Lowest price'), ('quality', 'Best quality'), ('new', 'Newest')] %}<option value="{{ v }}"{{ ' selected' if v == sort }}>{{ t }}</option>{% endfor %}</select></label>
+  <button class="btn">Show results</button></form>
+<p class="muted">{{ items|length }} batch{{ 'es' if items|length != 1 }}{{ ' by distance from ' ~ near if near }}</p>
+{% if items %}<div class="grid">{% for l in items %}{{ m.card(l) }}{% endfor %}</div>{% else %}{{ m.empty('No batch matches all of that. Try a wider distance or a lower grade.', url_for('market', near='all'), 'Clear filters') }}{% endif %}</div>{% endblock %}

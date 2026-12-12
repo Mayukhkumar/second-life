@@ -1,0 +1,9 @@
+{% extends 'base.html' %}{% import '_m.html' as m with context %}{% block title %}Material passport: {{ a.title }}{% endblock %}
+{% block main %}<div class="wrap narrow page"><article class="passport"><header class="tex {{ a.material }}"><p>Material passport</p></header>
+<div class="split top-row"><div><h1>{{ a.title }}</h1><p>{{ m.score(a.score) }} {{ m.badge(a.status) }}</p></div><div class="qr" role="img" aria-label="QR code for this passport">{{ qr }}</div></div>
+<dl class="facts"><div><dt>Material</dt><dd>{{ MATERIALS[a.material].label }}</dd></div><div><dt>Batch size</dt><dd>{{ m.units(a.quantity, a.material) }}</dd></div><div><dt>Age</dt><dd>{{ age }}</dd></div>
+<div><dt>Year made</dt><dd>{{ a.made_year or 'Not known' }}</dd></div><div><dt>Original source</dt><dd>{{ a.source or 'Not given' }}</dd></div><div><dt>Previous use</dt><dd>{{ a.previous_use or 'Not given' }}</dd></div>
+<div><dt>Current owner</dt><dd>{{ a.owner or 'Split between several buyers' }}</dd></div></dl>
+<h2>History</h2>{{ m.timeline(events) }}
+{% if photos %}<h2>Photos</h2><div class="thumbs">{% for p in photos %}<a href="{{ url_for('photo', name=p) }}"><img src="{{ url_for('photo', name=p) }}" alt="Photo {{ loop.index }} of the batch" loading="lazy"></a>{% endfor %}</div>{% endif %}</article>
+<p class="actions noprint"><button class="btn quiet" data-print>Print label</button>{% if a.listing_status == 'live' %}<a class="btn" href="{{ url_for('listing', id=a.listing_id) }}">See the listing</a>{% endif %}</p></div>{% endblock %}

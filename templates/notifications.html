@@ -1,0 +1,2 @@
+{% extends 'app.html' %}{% import '_m.html' as m with context %}{% block title %}Notifications | Second Life{% endblock %}
+{% block main %}<h1>Notifications</h1>{% if items %}<ul class="notes">{% for n in items %}<li{{ ' class=new' if not n.seen }}><a href="{{ n.link }}">{{ n.text }}</a><time>{{ n.created[:10] }}</time></li>{% endfor %}</ul>{% else %}{{ m.empty('Nothing yet. We tell you here when someone wants your material or answers a request.') }}{% endif %}{% endblock %}

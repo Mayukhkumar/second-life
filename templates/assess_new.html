@@ -1,0 +1,13 @@
+{% extends 'app.html' %}{% block title %}New assessment | Second Life{% endblock %}
+{% block main %}<h1>Let's understand your material</h1><p>Answer a few simple questions to find out if it can be used again.</p>
+<form method="post" enctype="multipart/form-data" class="panel stepper" data-stepper data-busy="Checking your material">{{ csrf }}
+<div class="progress" data-progress hidden><span data-step-label aria-live="polite"></span><progress max="8" value="1" aria-label="Progress"></progress></div>
+<fieldset class="step"><legend>What material is this?</legend><div class="options">{% for k, v in MATERIALS.items() %}<label class="option swatch"><input type="radio" name="material" value="{{ k }}" required><i class="tex {{ k }}"></i><span>{{ v.label }}</span></label>{% endfor %}</div></fieldset>
+{% for key, question, points, options in questions %}<fieldset class="step"><legend>{{ question }}</legend>{% if options %}<div class="options">{% for k, v in options.items() %}<label class="option"><input type="radio" name="{{ key }}" value="{{ k }}" required><span>{{ v[0] }}</span></label>{% endfor %}</div>
+{% else %}<p class="muted">Tick everything that is true. Leave a box empty if you are not sure.</p><div class="options">{% for k, v in indicators.items() %}<label class="option"><input type="checkbox" name="condition" value="{{ k }}"><span>{{ v[0] }}</span></label>{% endfor %}</div>{% endif %}</fieldset>{% endfor %}
+<fieldset class="step"><legend>Tell buyers about this batch</legend><div class="cols">
+<label>Name of the batch<input name="title" required maxlength="100" placeholder="Wooden doors with frames"></label><label>How many pieces<input name="quantity" type="number" min="1" max="1000000" required></label>
+<label>Where it came from <small>Optional</small><input name="source" maxlength="200" placeholder="1980s house in Indiranagar"></label><label>What it was used for <small>Optional</small><input name="previous_use" maxlength="200" placeholder="Indoor bedroom doors"></label>
+<label>Year it was made <small>Optional</small><input name="made_year" type="number" min="1800" max="{{ year }}"></label></div>
+<label>Photos <small>Up to {{ max_photos }}. Show the whole batch, then any damage close up.</small><input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple data-photos="{{ max_photos }}"></label><div class="thumbs" data-previews></div></fieldset>
+<div class="split nav"><button type="button" class="btn quiet" data-prev hidden>Previous</button><span></span><button type="button" class="btn" data-next hidden>Next</button><button class="btn" data-submit>See the result</button></div></form>{% endblock %}

@@ -1,0 +1,3 @@
+{% extends 'app.html' %}{% block title %}Admin | Second Life{% endblock %}
+{% block main %}<h1>Admin overview</h1><ul class="queue"><li><a href="{{ url_for('admin_inspections') }}"><b>{{ inspections }}</b> waiting for inspection</a></li><li><a href="{{ url_for('admin_listings') }}"><b>{{ pending }}</b> listing{{ 's' if pending != 1 }} to review</a></li></ul>
+<dl class="figures"><div><dt>People</dt><dd>{{ stats.users }}</dd></div><div><dt>Assessments</dt><dd>{{ stats.assessments }}</dd></div><div><dt>Live listings</dt><dd>{{ stats.live }}</dd></div><div><dt>Kept out of landfill</dt><dd>{{ '{:,}'.format(stats.saved_total) }} <small>kg</small></dd></div></dl>{% endblock %}

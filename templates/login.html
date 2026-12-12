@@ -1,0 +1,5 @@
+{% extends 'base.html' %}{% block title %}Log in | Second Life{% endblock %}
+{% block main %}<div class="wrap narrow page"><h1>Log in</h1><form method="post" class="panel">{{ csrf }}
+<label>Email<input name="email" type="email" required autocomplete="username" value="{{ request.form.get('email', '') }}"></label>
+<label>Password<input name="password" type="password" required autocomplete="current-password"></label>
+<button class="btn">Log in</button></form><p>New here? <a href="{{ url_for('signup') }}">Create an account</a></p></div>{% endblock %}

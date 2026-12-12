@@ -1,0 +1,5 @@
+{% extends 'app.html' %}{% block title %}Project builder | Second Life{% endblock %}
+{% block main %}<h1>What do you want to build?</h1><form method="post" class="panel" data-busy="Writing your material list">{{ csrf }}<label for="description">Describe it, with a rough size if you know it</label>
+<textarea id="description" name="description" rows="4" required maxlength="1000" placeholder="A dog house for a labrador, with a tiled roof"></textarea>
+<p class="chips">{% for idea in ['Treehouse', 'Dog house', 'Garden shed', 'Small wooden greenhouse', 'Outdoor furniture'] %}<button type="button" class="btn quiet small" data-fill="{{ idea }}">{{ idea }}</button>{% endfor %}</p><button class="btn">Plan my project</button></form>
+{% if items %}<h2>Your projects</h2><div class="scroll"><table><tbody>{% for p in items %}<tr><td><a href="{{ url_for('project', id=p.id) }}">{{ p.name }}</a></td><td class="muted">{{ p.description|truncate(80) }}</td><td class="muted">{{ p.created[:10] }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}{% endblock %}

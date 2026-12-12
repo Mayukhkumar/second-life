@@ -1,0 +1,8 @@
+{% extends 'base.html' %}{% import '_m.html' as m with context %}{% block title %}Workers | Second Life{% endblock %}
+{% block main %}<div class="wrap page"><h1>Find someone to do the work</h1><form class="filters panel" method="get">
+<label>Trade<select name="trade"><option value="">Any</option>{% for t in TRADES %}<option{{ ' selected' if t == trade }}>{{ t }}</option>{% endfor %}</select></label>
+<label>Working in<select name="near"><option value="all">Anywhere</option>{% for c in CITIES %}<option{{ ' selected' if c == near }}>{{ c }}</option>{% endfor %}</select></label><button class="btn">Show workers</button></form>
+{% if people %}<div class="grid">{% for w in people %}<article class="card worker-card"><h2>{{ w.name }}</h2><p><b>{{ w.trade }}</b> in {{ w.city }}</p><p class="muted">{% if w.rate %}{{ w.rate|inr }} a day, {% endif %}travels up to {{ w.work_radius }} km</p>
+{% if user and user.id != w.id %}<details><summary>Ask {{ w.name }}</summary><form method="post" action="{{ url_for('hire', id=w.id) }}">{{ csrf }}<label>What do you need done?<textarea name="message" rows="3" required maxlength="1000"></textarea></label><button class="btn">Send request</button></form></details>
+{% elif not user %}<a href="{{ url_for('login', next=request.path) }}">Log in to ask</a>{% endif %}</article>{% endfor %}</div>
+{% else %}{{ m.empty('No one with that trade works there yet.', url_for('signup', kind='worker'), 'Offer your own work') }}{% endif %}</div>{% endblock %}

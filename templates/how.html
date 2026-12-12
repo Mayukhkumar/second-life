@@ -1,0 +1,11 @@
+{% extends 'base.html' %}{% block title %}How it works | Second Life{% endblock %}
+{% block main %}<div class="wrap page"><h1>How it works</h1><p class="lead">From a demolition site to its next building.</p>{% include '_flow.html' %}
+<section class="band cols"><div><h2>What the score is made of</h2><p>Seven questions. The first, material type, decides how age is judged: 30 years is young for a brick and old for wood. The rest add up to 100 points.</p>
+<table><thead><tr><th>Question</th><th class="n">Points</th></tr></thead><tbody>{% for _, q, points, _ in questions %}<tr><td>{{ q }}</td><td class="n">{{ points }}</td></tr>{% endfor %}</tbody></table></div>
+<div><h2>Condition counts most</h2><p>Half of the score comes from what you can see.</p>
+<table><thead><tr><th>Sign</th><th class="n">Share of condition</th></tr></thead><tbody>{% for label, points in indicators.values() %}<tr><td>{{ label }}</td><td class="n">{{ points }}%</td></tr>{% endfor %}</tbody></table>
+<p>When the photo check runs, it makes up 30% of the final score.</p></div></section>
+<section class="band"><h2>What the result means</h2><table><tbody>
+<tr><td><span class="badge reusable">Potentially reusable</span></td><td>65 or more, with no sign of cracks, water damage or a photo mismatch. Can be listed.</td></tr>
+<tr><td><span class="badge needs_inspection">Needs inspection</span></td><td>40 to 64, or any warning sign. An engineer decides.</td></tr>
+<tr><td><span class="badge not_recommended">Not recommended</span></td><td>Below 40. Send it to a recycler instead.</td></tr></tbody></table></section></div>{% endblock %}

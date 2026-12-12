@@ -1,0 +1,20 @@
+{% extends 'base.html' %}{% import '_m.html' as m with context %}
+{% block title %}Second Life: reuse construction materials{% endblock %}
+{% block main %}
+<section class="hero"><div class="wrap">
+  <div><h1>Good bricks don't belong in a landfill.</h1>
+    <p class="lead">Second Life checks whether leftover construction material can be used again, gives it a fair price, and finds someone nearby who needs it.</p>
+    <p class="actions"><a class="btn big" href="{{ url_for('new_assessment') }}">Assess my material</a><a class="btn big quiet" href="{{ url_for('market') }}">Find materials</a></p></div>
+  <div class="wall" aria-hidden="true">{% for t in ['bricks', 'wood', 'glass', 'steel', 'tiles', 'concrete'] %}<i class="tex {{ t }}"></i>{% endfor %}
+    <div class="tag"><b>Reclaimed bricks</b><span>200 bricks, over 30 years old</span><span class="tagrow"><em>A</em>No cracks, no water damage</span></div></div>
+</div></section>
+<section class="wrap band"><h2>How everything works</h2>{% include '_flow.html' %}</section>
+<section class="builder"><div class="wrap">
+  <div><h2>Tell us what you want to build</h2><p>Describe a treehouse, a dog house or a garden shed. The project builder writes the material list, then picks the best batches near you by quality, price and distance.</p></div>
+  {% if user %}<form method="post" action="{{ url_for('projects') }}" data-busy="Writing your material list">{{ csrf }}
+    <label for="idea">My project</label><textarea id="idea" name="description" rows="3" required maxlength="1000" placeholder="A small dog house with a tiled roof"></textarea><button class="btn">Plan my project</button></form>
+  {% else %}<p><a class="btn big" href="{{ url_for('login', next=url_for('projects')) }}">Plan my project</a></p>{% endif %}
+</div></section>
+<section class="wrap band"><div class="split"><h2>New on the marketplace</h2><a href="{{ url_for('market') }}">See all materials</a></div>
+{% if listings %}<div class="grid">{% for l in listings %}{{ m.card(l) }}{% endfor %}</div>{% else %}{{ m.empty('Nothing is listed yet. The first batch could be yours.', url_for('new_assessment'), 'Assess my material') }}{% endif %}</section>
+{% endblock %}

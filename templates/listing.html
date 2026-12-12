@@ -1,0 +1,15 @@
+{% extends 'base.html' %}{% import '_m.html' as m with context %}{% block title %}{{ l.title }} | Second Life{% endblock %}
+{% block main %}<div class="wrap page detail"><div>
+  {{ m.picture(l.material, photos[0] if photos, l.title) }}{% if photos|length > 1 %}<div class="thumbs">{% for p in photos[1:] %}<a href="{{ url_for('photo', name=p) }}"><img src="{{ url_for('photo', name=p) }}" alt="{{ l.title }}, photo {{ loop.index + 1 }}" loading="lazy"></a>{% endfor %}</div>{% endif %}
+  {% if l.description %}<p class="prose">{{ l.description }}</p>{% endif %}
+  <h2>Condition score</h2><p>{{ m.score(l.score) }} Breakdown of the seller's answers{{ '. Photos can shift the final score' if photos }}.</p>{{ m.bars(score_rows) }}</div>
+<aside><h1>{{ l.title }}</h1>{% if l.status != 'live' %}<p>{{ m.badge(l.status) }}</p>{% endif %}<p class="price big">{{ l.price|inr }} <small>per {{ MATERIALS[l.material].unit }}</small></p>
+  <dl class="facts"><div><dt>Available</dt><dd>{{ m.units(l.quantity, l.material) }}</dd></div><div><dt>Seller</dt><dd>{{ l.seller }}</dd></div>
+  <div><dt>Location</dt><dd>{{ l.city }}{% if l.distance is not none %}, {{ '%.0f'|format(l.distance) }} km away{% endif %}</dd></div>
+  {% if l.quantity %}<div><dt>Worth moving up to</dt><dd>about {{ radius }} km</dd></div>{% endif %}{% if l.source %}<div><dt>Came from</dt><dd>{{ l.source }}</dd></div>{% endif %}</dl>
+  <p><a href="{{ url_for('passport', token=l.token) }}">Open the material passport</a></p>
+  {% if l.status == 'live' and user and user.id == l.seller_id %}<p class="muted">This is your listing. <a href="{{ url_for('my_listings') }}">Manage it</a></p>
+  {% elif l.status == 'live' and user %}<form method="post" action="{{ url_for('request_material', id=l.id) }}" class="panel">{{ csrf }}<h2>Ask for this material</h2>
+    <label>How many<input name="quantity" type="number" min="1" max="{{ l.quantity }}" required value="{{ [request.args.get('quantity', l.quantity, type=int), l.quantity]|min }}"></label>
+    <label>Message<textarea name="message" rows="3" maxlength="1000" placeholder="When can I pick it up?"></textarea></label><button class="btn">Send request</button></form>
+  {% elif l.status == 'live' %}<a class="btn big" href="{{ url_for('login', next=request.path) }}">Log in to ask for it</a>{% endif %}</aside></div>{% endblock %}

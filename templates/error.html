@@ -1,0 +1,4 @@
+{% extends 'base.html' %}{% block title %}{{ e.name }} | Second Life{% endblock %}
+{% block main %}<div class="wrap narrow page"><h1>{{ 'Page not found' if e.code == 404 else 'That did not work' }}</h1>
+<p>{{ 'It may have been sold, withdrawn or moved.' if e.code == 404 else ('Those photos are too large. Keep the total under 60 MB.' if e.code == 413 else e.description) }}</p>
+<p><a class="btn" href="{{ url_for('market') }}">Go to the marketplace</a></p></div>{% endblock %}

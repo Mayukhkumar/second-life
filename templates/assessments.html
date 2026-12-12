@@ -1,0 +1,4 @@
+{% extends 'app.html' %}{% import '_m.html' as m with context %}{% block title %}My assessments | Second Life{% endblock %}
+{% block main %}<div class="split"><h1>My assessments</h1><a class="btn" href="{{ url_for('new_assessment') }}">New assessment</a></div>
+{% if items %}<div class="scroll"><table><thead><tr><th>Batch</th><th>Quantity</th><th>Score</th><th>Result</th><th>Listing</th></tr></thead><tbody>{% for a in items %}<tr><td><a href="{{ url_for('assessment', id=a.id) }}">{{ a.title }}</a></td><td>{{ m.units(a.quantity, a.material) }}</td><td>{{ m.score(a.score) }}</td><td>{{ m.badge(a.status) }}</td><td>{{ m.badge(a.listing_status) if a.listing_status else 'Not listed' }}</td></tr>{% endfor %}</tbody></table></div>
+{% else %}{{ m.empty('No assessments yet.', url_for('new_assessment'), 'Assess my material') }}{% endif %}{% endblock %}

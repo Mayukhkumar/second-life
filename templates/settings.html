@@ -1,0 +1,5 @@
+{% extends 'app.html' %}{% import '_m.html' as m with context %}{% block title %}Settings | Second Life{% endblock %}
+{% block main %}<h1>Settings</h1><form method="post" class="panel">{{ csrf }}<h2>Profile</h2>{{ m.profile(user) }}<button class="btn">Save settings</button></form>
+<form method="post" class="panel">{{ csrf }}<h2>Password</h2><input type="hidden" name="email" autocomplete="username" value="{{ user.email }}">
+<div class="cols"><label>Current password<input name="password" type="password" required autocomplete="current-password"></label>
+<label>New password<input name="new_password" type="password" required minlength="8" autocomplete="new-password"></label></div><button class="btn">Change password</button></form>{% endblock %}

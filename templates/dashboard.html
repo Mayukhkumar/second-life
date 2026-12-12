@@ -1,0 +1,7 @@
+{% extends 'app.html' %}{% import '_m.html' as m with context %}{% block title %}Dashboard | Second Life{% endblock %}
+{% block main %}<div class="split"><h1>Hello, {{ user.name }}</h1><a class="btn" href="{{ url_for('new_assessment') }}">New assessment</a></div>
+{% if waiting %}<p class="flash"><a href="{{ url_for('requests_page') }}">{{ waiting }} request{{ 's' if waiting != 1 }} waiting for your answer</a></p>{% endif %}
+<dl class="figures"><div><dt>Kept out of landfill</dt><dd>{{ '{:,}'.format(stats.saved_total) }} <small>kg</small></dd></div><div><dt>Earned</dt><dd>{{ stats.value|inr }}</dd></div><div><dt>Live listings</dt><dd>{{ live }}</dd></div><div><dt>Average score</dt><dd>{{ stats.score or '-' }}</dd></div></dl>
+<h2>Latest assessments</h2>{% if recent %}<div class="scroll"><table><tbody>{% for a in recent %}<tr><td><a href="{{ url_for('assessment', id=a.id) }}">{{ a.title }}</a></td><td>{{ m.units(a.quantity, a.material) }}</td><td>{{ m.score(a.score) }}</td><td>{{ m.badge(a.status) }}</td></tr>{% endfor %}</tbody></table></div>
+{% else %}{{ m.empty('Answer seven short questions to find out what your leftover material is worth.', url_for('new_assessment'), 'Assess my material') }}{% endif %}
+<h2>Projects</h2>{% if projects %}<ul class="links">{% for p in projects %}<li><a href="{{ url_for('project', id=p.id) }}">{{ p.name }}</a></li>{% endfor %}</ul>{% else %}{{ m.empty('Describe something you want to build and get a list of materials near you.', url_for('projects'), 'Plan a project') }}{% endif %}{% endblock %}

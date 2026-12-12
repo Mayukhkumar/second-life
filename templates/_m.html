@@ -1,0 +1,44 @@
+{% macro badge(status) %}<span class="badge {{ status }}">{{ STATUS.get(status, {'pending': 'Waiting', 'live': 'Live', 'accepted': 'Accepted', 'declined': 'Declined', 'rejected': 'Not approved', 'withdrawn': 'Withdrawn', 'sold': 'Sold out'}.get(status, status)) }}</span>{% endmacro %}
+
+{% macro score(n) %}<span class="score g{{ grade(n) }}" title="Score {{ n }} out of 100">{{ grade(n) }}<small>{{ n }}</small></span>{% endmacro %}
+
+{% macro units(n, material) %}{{ '{:,}'.format(n) }} {{ MATERIALS[material].unit }}{{ 's' if n != 1 }}{% endmacro %}
+
+{% macro picture(material, photo=None, alt='') %}{% if photo %}<img class="pic" src="{{ url_for('photo', name=photo) }}" alt="{{ alt }}" loading="lazy">{% else %}<div class="pic tex {{ material }}" role="img" aria-label="{{ MATERIALS[material].label }}, no photo added"></div>{% endif %}{% endmacro %}
+
+{% macro card(l) %}
+<a class="card lot" href="{{ url_for('listing', id=l.id) }}">
+  {{ picture(l.material, l.photo, l.title) }}
+  <div class="lot-body">
+    <div class="split"><h3>{{ l.title }}</h3>{{ score(l.score) }}</div>
+    <p class="price">{{ l.price|inr }} <small>per {{ MATERIALS[l.material].unit }}</small></p>
+    <p class="muted">{{ units(l.quantity, l.material) }} in {{ l.city }}{% if l.distance is defined and l.distance is not none %}, {{ '%.0f'|format(l.distance) }} km away{% endif %}</p>
+  </div>
+</a>{% endmacro %}
+
+{% macro bars(rows) %}
+<dl class="bars">{% for label, points, top in rows %}
+  <div><dt>{{ label }}</dt><dd>{{ points }}/{{ top }}</dd><meter min="0" max="{{ top }}" value="{{ points }}">{{ points }} of {{ top }}</meter></div>{% endfor %}
+</dl>{% endmacro %}
+
+{% macro timeline(events) %}
+<ol class="timeline">{% for e in events %}<li><time>{{ e.created[:10] }}</time><span>{{ e.text }}</span></li>{% endfor %}</ol>{% endmacro %}
+
+{% macro empty(message, href=None, action=None) %}
+<div class="empty"><p>{{ message }}</p>{% if href %}<a class="btn" href="{{ href }}">{{ action }}</a>{% endif %}</div>{% endmacro %}
+
+
+
+{% macro profile(u) %}
+<label>Name <small>Shown on your listings and material passports</small><input name="name" required maxlength="80" autocomplete="name" value="{{ request.form.get('name', u.name if u else '') }}"></label>
+<label>I am {% set kind = request.form.get('kind', u.kind if u else request.args.get('kind', 'individual')) %}
+  <select name="kind" data-kind>{% for v, t in [('individual', 'An individual'), ('company', 'A construction company or contractor'), ('worker', 'A carpenter, plumber or other worker')] %}<option value="{{ v }}"{{ ' selected' if v == kind }}>{{ t }}</option>{% endfor %}</select></label>
+<fieldset class="worker" data-worker><legend>Your work</legend><div class="cols">
+  <label>Trade<select name="trade">{% for t in TRADES %}<option{{ ' selected' if t == request.form.get('trade', u.trade if u else '') }}>{{ t }}</option>{% endfor %}</select></label>
+  <label>Day rate in ₹<input name="rate" type="number" min="0" max="100000" value="{{ request.form.get('rate', (u.rate or '') if u else '') }}"></label>
+  <label>Travels up to (km)<input name="work_radius" type="number" min="1" max="500" value="{{ request.form.get('work_radius', (u.work_radius or 25) if u else 25) }}"></label></div></fieldset>
+<div class="cols">
+  <label>City<select name="city" required>{% for c in CITIES %}<option{{ ' selected' if c == request.form.get('city', u.city if u else 'Bengaluru') }}>{{ c }}</option>{% endfor %}</select></label>
+  <label>Phone <small>Shared only after a request is accepted</small><input name="phone" type="tel" maxlength="20" autocomplete="tel" value="{{ request.form.get('phone', u.phone if u else '') }}"></label></div>
+<input type="hidden" name="lat" value="{{ u.lat if u else '' }}"><input type="hidden" name="lon" value="{{ u.lon if u else '' }}">
+<p><button type="button" class="btn quiet" data-locate>Use my exact location</button> <span class="muted" data-locate-note aria-live="polite">Optional. Gives better distances and is rounded to about 1 km.</span></p>{% endmacro %}

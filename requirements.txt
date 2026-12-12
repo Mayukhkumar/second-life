@@ -1,0 +1,4 @@
+Flask>=3.1,<4
+Pillow>=12
+segno>=1.6,<2
+anthropic>=2.20,<3
