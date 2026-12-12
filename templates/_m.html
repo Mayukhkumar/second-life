@@ -42,3 +42,12 @@
   <label>Phone <small>Shared only after a request is accepted</small><input name="phone" type="tel" maxlength="20" autocomplete="tel" value="{{ request.form.get('phone', u.phone if u else '') }}"></label></div>
 <input type="hidden" name="lat" value="{{ u.lat if u else '' }}"><input type="hidden" name="lon" value="{{ u.lon if u else '' }}">
 <p><button type="button" class="btn quiet" data-locate>Use my exact location</button> <span class="muted" data-locate-note aria-live="polite">Optional. Gives better distances and is rounded to about 1 km.</span></p>{% endmacro %}
+
+{% macro icon(name) %}<svg class="icon" viewBox="0 0 48 48" aria-hidden="true">{% if name == 'leftovers' %}<path d="M6 40h36M9 40V30h14v10M25 40V30h14v10"/><path class="hot" d="M17 28V18h14v10z"/>
+{%- elif name == 'assess' %}<path d="M12 9h24v33H12zM19 6h10v6H19z"/><path class="hot" d="m17 21 2 2 4-4M17 31l2 2 4-4"/><path d="M27 21h5M27 31h5"/>
+{%- elif name == 'score' %}<path d="M8 34a16 16 0 1 1 32 0z"/><path class="hot" d="m24 34 8-11"/><circle class="dot" cx="24" cy="34" r="2.5"/>
+{%- elif name == 'passport' %}<path d="M8 8h12v12H8zM28 8h12v12H28zM8 28h12v12H8z"/><path class="hot" d="M28 28h5v5h-5zM36 36h4v4M40 28v3M28 40h3"/>
+{%- elif name == 'search' %}<circle cx="21" cy="21" r="13"/><path d="m31 31 10 10"/><path class="hot" d="M15 21h12M21 15v12"/>
+{%- elif name == 'build' %}<path d="M6 23 24 8l18 15M11 20v21h26V20"/><path class="hot" d="M20 41V29h8v12"/>
+{%- elif name == 'worker' %}<circle cx="24" cy="21" r="8"/><path d="M8 42c1-9 8-12 16-12s15 3 16 12z"/><path class="hot" d="M13 17h22M16 17a8 8 0 0 1 16 0"/>
+{%- elif name == 'jobs' %}<path d="M7 16h34v24H7zM18 16v-6h12v6"/><path class="hot" d="M7 26h34M24 24v5"/>{% endif %}</svg>{% endmacro %}

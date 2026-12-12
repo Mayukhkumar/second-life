@@ -1,20 +1,24 @@
 {% extends 'base.html' %}{% import '_m.html' as m with context %}
 {% block title %}Second Life: reuse construction materials{% endblock %}
 {% block main %}
-<section class="hero"><div class="wrap">
-  <div><h1>Good bricks don't belong in a landfill.</h1>
-    <p class="lead">Second Life checks whether leftover construction material can be used again, gives it a fair price, and finds someone nearby who needs it.</p>
-    <p class="actions"><a class="btn big" href="{{ url_for('new_assessment') }}">Assess my material</a><a class="btn big quiet" href="{{ url_for('market') }}">Find materials</a></p></div>
-  <div class="wall" aria-hidden="true">{% for t in ['bricks', 'wood', 'glass', 'steel', 'tiles', 'concrete'] %}<i class="tex {{ t }}"></i>{% endfor %}
-    <div class="tag"><b>Reclaimed bricks</b><span>200 bricks, over 30 years old</span><span class="tagrow"><em>A</em>No cracks, no water damage</span></div></div>
-</div></section>
-<section class="wrap band"><h2>How everything works</h2>{% include '_flow.html' %}</section>
-<section class="builder"><div class="wrap">
-  <div><h2>Tell us what you want to build</h2><p>Describe a treehouse, a dog house or a garden shed. The project builder writes the material list, then picks the best batches near you by quality, price and distance.</p></div>
+<section class="hero"><div class="wrap"><h1>Find reusable building material near you</h1>
+  <p class="lead">Every batch is checked, scored and priced, so good bricks don't end up in a landfill.</p>
+  <nav class="tabs" aria-label="What do you want to do?"><a href="{{ url_for('landing') }}" aria-current="page">Buy</a><a href="{{ url_for('new_assessment') }}">Sell</a><a href="{{ url_for('workers') }}">Hire</a></nav>
+  <form class="search" action="{{ url_for('market') }}"><div class="bar">
+    <select name="near" aria-label="City"><option value="all">All cities</option>{% for c in CITIES %}<option{{ ' selected' if user and c == user.city }}>{{ c }}</option>{% endfor %}</select>
+    <input name="q" type="search" aria-label="Search materials" placeholder="Search doors, red bricks, roof tiles"><button class="btn">Search</button></div>
+    <fieldset class="kinds" aria-label="Material"><label class="check"><input type="radio" name="material" value="" checked> Any</label>{% for k, v in MATERIALS.items() %}<label class="check"><input type="radio" name="material" value="{{ k }}"> {{ v.label }}</label>{% endfor %}</fieldset></form>
+  <p class="owner">Have leftover material?</p><a class="btn go" href="{{ url_for('new_assessment') }}">Check and sell it for free</a></div></section>
+<div class="strip"><p>Carpenter, mason, plumber or welder? See jobs that need your trade. <a class="btn small" href="{{ url_for('dashboard') if user and user.kind == 'worker' else url_for('signup', kind='worker') }}">Find work</a></p></div>
+<ul class="services wrap">{% for end, pic, label in [('market', 'search', 'Buy material'), ('new_assessment', 'assess', 'Check material'), ('my_listings', 'leftovers', 'Sell leftovers'), ('projects', 'build', 'Plan a project'), ('workers', 'worker', 'Hire a worker'), ('how', 'passport', 'QR passports')] %}
+  <li><a href="{{ url_for(end) }}">{{ m.icon(pic) }}{{ label }}</a></li>{% endfor %}</ul>
+<section class="builder"><div class="wrap"><h2 class="rule">Tell us what you want to build</h2><div class="cols">
+  <svg class="icon scene" viewBox="0 0 220 130" aria-hidden="true"><path d="M5 122h210M40 122V62h80v60M30 66l50-38 50 38M98 46V30h10v24"/><path class="hot" d="M70 122V92h20v30M52 74h14v12H52zM94 74h14v12H94z"/><path d="M142 122v-12h20v12M164 122v-12h20v12M153 108V96h20v12"/><path class="hot" d="M190 122V70M190 70h-40M156 70v12M150 82h12v8h-12z"/><circle cx="18" cy="96" r="9"/><path d="M18 122v-26"/></svg>
+  <div><p>Describe a treehouse, a dog house or a garden shed. The project builder writes the material list, then picks the best batches near you by quality, price and distance.</p>
   {% if user %}<form method="post" action="{{ url_for('projects') }}" data-busy="Writing your material list">{{ csrf }}
     <label for="idea">My project</label><textarea id="idea" name="description" rows="3" required maxlength="1000" placeholder="A small dog house with a tiled roof"></textarea><button class="btn">Plan my project</button></form>
-  {% else %}<p><a class="btn big" href="{{ url_for('login', next=url_for('projects')) }}">Plan my project</a></p>{% endif %}
-</div></section>
-<section class="wrap band"><div class="split"><h2>New on the marketplace</h2><a href="{{ url_for('market') }}">See all materials</a></div>
-{% if listings %}<div class="grid">{% for l in listings %}{{ m.card(l) }}{% endfor %}</div>{% else %}{{ m.empty('Nothing is listed yet. The first batch could be yours.', url_for('new_assessment'), 'Assess my material') }}{% endif %}</section>
+  {% else %}<p><a class="btn big" href="{{ url_for('login', next=url_for('projects')) }}">Plan my project</a></p>{% endif %}</div></div></div></section>
+<section class="wrap band"><h2 class="rule">How everything works</h2>{% include '_flow.html' %}</section>
+<section class="wrap band"><h2 class="rule">New on the marketplace</h2>
+{% if listings %}<div class="grid">{% for l in listings %}{{ m.card(l) }}{% endfor %}</div><p class="actions center"><a class="btn quiet" href="{{ url_for('market') }}">See all materials</a></p>{% else %}{{ m.empty('Nothing is listed yet. The first batch could be yours.', url_for('new_assessment'), 'Assess my material') }}{% endif %}</section>
 {% endblock %}
