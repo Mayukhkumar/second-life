@@ -3,6 +3,7 @@ import io
 import os
 import re
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -10,11 +11,19 @@ os.environ["SECOND_LIFE_DATA"] = tempfile.mkdtemp()  # must be set before app is
 
 from PIL import Image  # noqa: E402
 
+import ai  # noqa: E402
 import seed  # noqa: E402
-from app import app, one, rows  # noqa: E402
+from app import UPLOADS, app, one, rows  # noqa: E402
 from logic import assess, haul_radius, match, price_range, score_answers  # noqa: E402
 
 BEST = dict(age="new", connection="loose", dismantling="hand", condition=["cracks", "edges", "water", "dimensions", "usage"], handling="covered", maintenance="maintained")
+
+
+class Ai(unittest.TestCase):
+    def test_daily_limit_stops_paid_calls(self):
+        with mock.patch.object(ai, "used", [time.time()] * ai.DAILY_LIMIT), mock.patch("anthropic.Anthropic") as client:
+            self.assertIn("limit", ai.project_plan("a shed")["error"])
+            client.assert_not_called()
 
 
 class Logic(unittest.TestCase):
@@ -181,6 +190,27 @@ class Site(unittest.TestCase):
         self.assertNotIn("Paint my shed", worker.get("/app/dashboard").text)
         self.assertEqual(self.post(buyer, url, action="delete").status_code, 302)
         self.assertEqual(worker.get("/app/requests").status_code, 200)
+
+    def test_ai_detects_the_material_in_a_photo(self):
+        c = self.login("seller")
+
+        def photo():
+            data = io.BytesIO()
+            Image.new("RGB", (40, 40), "red").save(data, "PNG")
+            data.seek(0)
+            return data, "x.png"
+        with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": ""}):
+            self.assertNotIn("data-detect", c.get("/app/assessments/new").text)
+        with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "test"}):
+            self.assertIn("data-detect", c.get("/app/assessments/new").text)
+        before = len(list(UPLOADS.iterdir()))
+        found = dict(shows_material=True, material="steel", condition_score=80, damage=[], severe_damage=False, confidence="high", summary="Rods.")
+        with mock.patch("ai._ask", return_value=found):
+            self.assertEqual(self.post(c, "/app/detect", photo=photo()).json["label"], "Steel / Iron")
+        self.assertIn("error", self.post(c, "/app/detect", photo=photo()).json)
+        self.assertEqual(len(list(UPLOADS.iterdir())), before)  # nothing left behind
+        self.assertEqual(self.post(c, "/app/detect").status_code, 400)
+        self.assertEqual(self.post(app.test_client(), "/app/detect", photo=photo()).status_code, 302)
 
     def test_public_entry_point_uses_https_and_the_visitor_address(self):
         import wsgi

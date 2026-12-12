@@ -24,7 +24,7 @@ Run the tests with `python -m unittest`.
 
 ## Turn on the AI
 
-Photo checks and custom project plans use Claude. Set `ANTHROPIC_API_KEY` before starting the app. Photos and project descriptions are then sent to the Claude API, and each call costs money.
+Detecting a material from a photo, photo checks and custom project plans use Claude. Set `ANTHROPIC_API_KEY` before starting the app, or save the key in `instance/anthropic.key`, which git ignores. Photos and project descriptions are then sent to the Claude API, and each call costs money. The app stops after 100 calls in 24 hours; change that with `AI_DAILY_LIMIT`, and set a spending limit in the Claude Console too.
 
 Without it the site still works: scores come from the questionnaire alone, and the project builder uses standard lists for treehouses, dog houses, sheds, greenhouses, furniture and walls.
 

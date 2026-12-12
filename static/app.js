@@ -25,6 +25,36 @@ if (form) {
   });
   show(0, false);
 
+  const detect = $('[data-detect]', form);
+  if (detect) {
+    const pick = $('input', detect), note = $('[data-detect-note]', detect);
+    detect.hidden = false;
+    pick.onchange = async () => {
+      const photo = pick.files[0];
+      if (!photo) return;
+      const body = new FormData();
+      body.append('csrf', form.csrf.value);
+      body.append('photo', photo);
+      pick.disabled = true;
+      note.textContent = 'Looking at your photo. This can take up to a minute...';
+      try {
+        const reply = await fetch(detect.dataset.detect, { method: 'POST', body });
+        const found = reply.ok ? await reply.json() : { error: 'That photo could not be checked. Use a JPG, PNG or WebP.' };
+        if (found.error) note.textContent = `${found.error} Choose the material yourself below.`;
+        else if (!found.shows_material) note.textContent = 'No building material found in that photo. Try another one, or choose below.';
+        else {
+          $(`input[name=material][value=${found.material}]`, form).checked = true;
+          note.textContent = `Looks like ${found.label} (${found.confidence} confidence). ${found.summary} Change it below if that is wrong.`;
+          const keep = new DataTransfer();
+          keep.items.add(photo);
+          input.files = keep.files;
+          input.onchange();
+        }
+      } catch { note.textContent = 'AI could not be reached. Choose the material yourself below.'; }
+      pick.disabled = false;
+    };
+  }
+
   const input = $('[data-photos]', form), box = $('[data-previews]', form);
   input.onchange = () => {
     const max = +input.dataset.photos;

@@ -224,6 +224,9 @@ th, td { padding: .65rem .8rem .65rem 0; border-bottom: 1px solid var(--line); v
 .progress { margin-bottom: 1.5rem; }
 legend { font-size: 1.4rem; margin-bottom: 1rem; padding: 0; font-weight: 700; }
 .step { margin-bottom: 2.5rem; }
+.detect { background: var(--tint); border: 1px solid #c5d8f8; border-radius: 4px; padding: 1rem 1.2rem; margin-bottom: 1.2rem; }
+.detect label, .detect p { margin: 0; }
+.detect p:not(:empty) { margin-top: .7rem; }
 .options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: .75rem; }
 .option { display: flex; align-items: center; gap: .8rem; margin: 0; padding: 1rem; border: 1px solid #aeb6c1; border-radius: 4px; cursor: pointer; }
 .option:hover { background: var(--raise); }

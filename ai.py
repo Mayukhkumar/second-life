@@ -1,6 +1,8 @@
 """Claude calls: photo assessment and project plans. Every function returns a dict, with "error" set on failure."""
 import base64
 import logging
+import os
+import time
 from typing import Literal
 
 import anthropic
@@ -32,9 +34,21 @@ class Plan(BaseModel):
     trades: list[Literal["Carpenter", "Mason", "Plumber", "Electrician", "Welder", "Painter", "Labourer", "Dismantling crew"]]
 
 
+DAILY_LIMIT = int(os.environ.get("AI_DAILY_LIMIT") or 100)
+used = []  # shortcut: kept in memory for one process and lost on restart, move to the database when running several
+
+
+def ready():
+    return bool(os.environ.get("ANTHROPIC_API_KEY"))
+
+
 def _ask(content, shape, system):
+    used[:] = [t for t in used if t > time.time() - 86400]
+    if len(used) >= DAILY_LIMIT:  # every call costs money and anyone can sign up
+        return {"error": "AI has reached its limit for today."}
+    used.append(time.time())
     try:
-        reply = anthropic.Anthropic(timeout=90, max_retries=1).beta.messages.parse(
+        reply = anthropic.Anthropic(timeout=90, max_retries=0).beta.messages.parse(
             model="claude-opus-5-5", max_tokens=16000, system=system, output_format=shape,
             betas=["server-side-fallback-2026-07-01"], fallbacks="default",
             messages=[{"role": "user", "content": content}])
@@ -56,10 +70,10 @@ def _ask(content, shape, system):
     return reply.parsed_output.model_dump()
 
 
-def photo_report(paths, material):
+def photo_report(paths, material=None):
     content = [{"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
                 "data": base64.standard_b64encode(p.read_bytes()).decode()}} for p in paths]
-    content.append({"type": "text", "text": f"The seller says this batch is: {material}."})
+    content.append({"type": "text", "text": f"The seller says this batch is: {material}." if material else "Identify the main material in this photo."})
     report = _ask(content, PhotoReport,
         "You assess photos of reclaimed construction materials for a resale marketplace. Judge only what is visible: "
         "cracks, broken edges, water damage, rust, rot, warping, contamination. condition_score is 0 (scrap) to 100 (like new). "

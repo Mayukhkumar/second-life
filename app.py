@@ -23,6 +23,9 @@ UPLOADS = DATA / "uploads"
 UPLOADS.mkdir(parents=True, exist_ok=True)
 DB = DATA / "second-life.db"
 MAX_PHOTOS = 5
+KEY = DATA / "anthropic.key"
+if KEY.exists():
+    os.environ.setdefault("ANTHROPIC_API_KEY", KEY.read_text().strip())
 STATUS = {"reusable": "Potentially reusable", "needs_inspection": "Needs inspection", "not_recommended": "Not recommended"}
 
 app = Flask(__name__)
@@ -458,7 +461,23 @@ def new_assessment():
                      made_year=number("made_year", 1800, time.localtime().tm_year, 0) or None)
         names = save_photos(request.files.getlist("photos"))
         return redirect(url_for("assessment", id=save_assessment(g.user, material, answers, names=names, **batch)))
-    return render_template("assess_new.html", questions=QUESTIONS, indicators=INDICATORS, max_photos=MAX_PHOTOS, year=time.localtime().tm_year)
+    return render_template("assess_new.html", questions=QUESTIONS, indicators=INDICATORS, max_photos=MAX_PHOTOS, ai_on=ai.ready(), year=time.localtime().tm_year)
+
+
+@app.post("/app/detect")
+@login_required
+def detect():
+    """Name the material in one photo, for the first question of an assessment."""
+    names = save_photos(request.files.getlist("photo")[:1])
+    if not names:
+        abort(400, "Choose a photo first.")
+    try:
+        report = ai.photo_report([UPLOADS / names[0]])
+    finally:
+        (UPLOADS / names[0]).unlink()
+    if "error" not in report and report["shows_material"]:
+        report["label"] = MATERIALS[report["material"]]["label"]
+    return report
 
 
 @app.get("/app/assessments/<int:id>")
