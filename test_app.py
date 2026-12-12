@@ -147,6 +147,58 @@ class Site(unittest.TestCase):
         self.assertRegex(passport, r"Current owner</dt><dd>A buyer")
         self.assertNotRegex(passport, "Demo (Buyer|Seller)")  # no names for visitors who are not signed in
 
+    def test_buyer_and_seller_negotiate_in_a_chat(self):
+        seller, buyer, other, admin = (self.login(w) for w in ("seller", "northside", "lakeview", "admin"))
+        ids = {w: self.db("SELECT id FROM users WHERE email=?", f"{w}@demo.test")["id"] for w in ("seller", "northside")}
+        a = self.new_batch(seller)
+        self.post(seller, f"/app/assessments/{a}/list", price=10)
+        l = self.db("SELECT id FROM listings WHERE assessment_id=?", a)["id"]
+        url = f"/app/chats/{l}/{ids['northside']}"
+        self.assertEqual(buyer.get(url).status_code, 404)  # not live yet
+        self.post(admin, "/admin/listings", id=l, action="live")
+        self.assertEqual(seller.get(url).status_code, 404)  # only a buyer can start
+        self.assertEqual(seller.get(f"/app/chats/{l}/{ids['seller']}").status_code, 404)
+
+        for words in ("Is 7 possible?", "<b>Please</b>"):
+            self.assertEqual(self.post(buyer, url, action="message", message=words).status_code, 302)
+        self.assertEqual(self.post(buyer, url, action="message", message=" ").status_code, 400)
+        self.assertEqual(self.db("SELECT COUNT(*) n FROM notifications WHERE user_id=? AND link=?", ids["seller"], url)["n"], 1)
+        self.assertIn("&lt;b&gt;Please", seller.get(url).text)
+        for who in (other, admin):  # private to the two of them
+            self.assertEqual(who.get(url).status_code, 404)
+            self.assertEqual(self.post(who, url, action="message", message="hi").status_code, 404)
+            self.assertNotIn("Please", who.get("/app/chats").text)
+        self.assertEqual(app.test_client().get(url).status_code, 302)
+
+        offers = []
+        for who, price in ((buyer, 7), (seller, 9), (buyer, 8)):
+            self.assertEqual(self.post(who, url, action="offer", quantity=4, price=price).status_code, 302)
+            offers.append(self.db("SELECT MAX(id) id FROM messages")["id"])
+        self.assertEqual(self.post(buyer, url, action="offer", quantity=11, price=8).status_code, 400)  # only 10 exist
+        self.assertEqual(self.post(buyer, f"/app/offers/{offers[1]}", action="accepted").status_code, 409)  # replaced
+        self.assertEqual(self.post(buyer, f"/app/offers/{offers[2]}", action="accepted").status_code, 403)  # own offer
+        self.assertEqual(self.post(other, f"/app/offers/{offers[2]}", action="accepted").status_code, 404)
+        self.assertNotIn("seller@demo.test", buyer.get("/app/requests").text)
+        self.assertEqual(self.post(seller, f"/app/offers/{offers[2]}", action="accepted").status_code, 302)
+        self.assertEqual(self.post(seller, f"/app/offers/{offers[2]}", action="accepted").status_code, 409)
+        self.assertEqual(self.db("SELECT quantity, status FROM listings WHERE id=?", l), {"quantity": 6, "status": "live"})
+        self.assertEqual(self.db("SELECT quantity, price, from_id, status FROM requests WHERE listing_id=?", l),
+                         {"quantity": 4, "price": 8, "from_id": ids["northside"], "status": "accepted"})
+        self.assertIn("seller@demo.test", buyer.get("/app/requests").text)
+
+        # The buyer can accept the seller's offer too, but not once the pieces are gone.
+        self.post(seller, url, action="offer", quantity=6, price=9)
+        last = self.db("SELECT MAX(id) id FROM messages")["id"]
+        self.post(buyer, f"/marketplace/{l}/request", quantity=1)
+        self.post(seller, f"/app/requests/{self.db('SELECT MAX(id) id FROM requests')['id']}", action="accepted")
+        self.assertEqual(self.post(buyer, f"/app/offers/{last}", action="accepted").status_code, 409)
+        self.assertEqual(self.db("SELECT status FROM messages WHERE id=?", last)["status"], "open")
+        self.post(seller, url, action="offer", quantity=5, price=9)
+        self.assertEqual(self.post(buyer, f"/app/offers/{last + 1}", action="accepted").status_code, 302)
+        self.assertEqual(self.db("SELECT owner_id, status FROM assessments WHERE id=?", a)["owner_id"], None)  # bought in parts
+        self.assertEqual(self.post(buyer, url, action="offer", quantity=1, price=9).status_code, 409)  # sold out
+        self.assertEqual(self.post(buyer, url, action="message", message="See you at 5").status_code, 302)
+
     def test_inspection_opens_the_way_to_list(self):
         seller, engineer = self.login("seller"), self.login("engineer")
         a = self.new_batch(seller, condition=["edges"])

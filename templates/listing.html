@@ -9,7 +9,7 @@
   {% if l.quantity %}<div><dt>Worth moving up to</dt><dd>about {{ radius }} km</dd></div>{% endif %}{% if l.source %}<div><dt>Came from</dt><dd>{{ l.source }}</dd></div>{% endif %}</dl>
   <p><a href="{{ url_for('passport', token=l.token) }}">Open the material passport</a></p>
   {% if l.status == 'live' and user and user.id == l.seller_id %}<p class="muted">This is your listing. <a href="{{ url_for('my_listings') }}">Manage it</a></p>
-  {% elif l.status == 'live' and user %}<form method="post" action="{{ url_for('request_material', id=l.id) }}" class="panel">{{ csrf }}<h2>Ask for this material</h2>
+  {% elif l.status == 'live' and user %}<p><a class="btn big" href="{{ url_for('chat', id=l.id, buyer_id=user.id) }}">Chat with the seller</a></p><p class="muted">Ask a question or negotiate the price. To buy at the listed price, use the form below.</p><form method="post" action="{{ url_for('request_material', id=l.id) }}" class="panel">{{ csrf }}<h2>Ask for this material</h2>
     <label>How many<input name="quantity" type="number" min="1" max="{{ l.quantity }}" required value="{{ [request.args.get('quantity', l.quantity, type=int), l.quantity]|min }}"></label>
     <label>Message<textarea name="message" rows="3" maxlength="1000" placeholder="When can I pick it up?"></textarea></label><button class="btn">Send request</button></form>
-  {% elif l.status == 'live' %}<a class="btn big" href="{{ url_for('login', next=request.path) }}">Log in to ask for it</a>{% endif %}</aside></div>{% endblock %}
+  {% elif l.status == 'live' %}<a class="btn big" href="{{ url_for('login', next=request.path) }}">Log in to chat or buy</a>{% endif %}</aside></div>{% endblock %}

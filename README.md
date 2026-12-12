@@ -42,6 +42,7 @@ All of this is in `logic.py`.
 - **PDF passport:** made by `passport_pdf.py` with the DejaVu font in `fonts`. It has no Hindi or Kannada letters.
 - **Result:** below 40 is not recommended. Below 65, or any sign of cracks, water damage or a photo mismatch, goes to an engineer. Everything else can be listed once an admin approves it.
 - **Price:** a guide price per material, adjusted for the score and blended with similar listings once there are three. The guide prices and weights are hand-set estimates, not trained on sales data.
+- **Negotiating:** a buyer can chat with the seller of a live listing, and either side can make or accept an offer. An accepted offer becomes a sale, the same as an accepted request. Other users cannot see the chat.
 - **Project matches:** 40% quality, 35% price, 25% distance.
 
 ## Put it online

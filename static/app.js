@@ -86,8 +86,27 @@ if (locate) {
   f.city.addEventListener('change', () => { f.lat.value = f.lon.value = ''; });
 }
 
+// Chat: fetch the page again every few seconds while it is on screen and swap in new messages.
+const chat = $('[data-chat]');
+if (chat) {
+  chat.scrollTop = chat.scrollHeight;
+  // shortcut: polling, move to a push connection if many people chat at once
+  setInterval(async () => {
+    if (document.hidden) return;
+    try {
+      const reply = await fetch(location.pathname);
+      if (!reply.ok || reply.redirected) return;
+      const fresh = $('[data-chat]', new DOMParser().parseFromString(await reply.text(), 'text/html'));
+      if (fresh.innerHTML === chat.innerHTML) return;
+      const atEnd = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 40;
+      chat.innerHTML = fresh.innerHTML;
+      if (atEnd) chat.scrollTop = chat.scrollHeight;
+    } catch { /* offline for a moment, the next round tries again */ }
+  }, 8000);
+}
+
 $$('[data-fill]').forEach(b => { b.onclick = () => { const t = $('#description'); t.value = b.dataset.fill; t.focus(); }; });
-$$('[data-confirm]').forEach(b => b.addEventListener('click', e => { if (!confirm(b.dataset.confirm)) e.preventDefault(); }));
+document.addEventListener('click', e => { const b = e.target.closest('[data-confirm]'); if (b && !confirm(b.dataset.confirm)) e.preventDefault(); });
 $$('[data-print]').forEach(b => { b.onclick = () => print(); });
 $$('form[data-busy]').forEach(f => f.addEventListener('submit', () => {
   const b = $$('button', f).findLast(x => x.type === 'submit');

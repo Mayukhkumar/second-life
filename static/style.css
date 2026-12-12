@@ -262,6 +262,15 @@ legend { font-size: 1.4rem; margin-bottom: 1rem; padding: 0; font-weight: 700; }
 .top-row { align-items: start; margin-bottom: 1rem; }
 .top-row > div:first-child { flex: 1 1 220px; }
 
+/* chat */
+.chat { display: flex; flex-direction: column; gap: .7rem; max-height: 55vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 4px; background: var(--raise); padding: 1rem; margin-bottom: 1rem; }
+.bubble { align-self: flex-start; max-width: min(85%, 520px); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: .6rem .9rem; overflow-wrap: anywhere; }
+.bubble.mine { align-self: flex-end; background: var(--tint); border-color: #c5d8f8; }
+.bubble p { margin: 0 0 .3rem; }
+.bubble .muted { font-size: .85rem; }
+.say { margin-bottom: 1.5rem; }
+.say label { margin-bottom: .6rem; }
+
 /* age verification */
 .page > .tabs { margin-bottom: 1.2rem; }
 .page > .tabs a { flex: 0 1 180px; text-align: center; }

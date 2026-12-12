@@ -59,7 +59,8 @@ else:
             CREATE UNIQUE INDEX one_application ON requests(from_id, project_id);""")
     setup.close()
 setup = sqlite3.connect(DB)
-setup.executescript((ROOT / "schema_age.sql").read_text())
+for name in ("schema_age.sql", "schema_chat.sql"):
+    setup.executescript((ROOT / name).read_text())
 setup.executemany("INSERT OR IGNORE INTO dating_recommendations(assessment_id,method) VALUES(?,?)",
                   [(id, m) for id, material in setup.execute("SELECT id, material FROM assessments").fetchall() for m in dating_methods(material)])
 setup.commit()
@@ -655,6 +656,20 @@ def requests_page():
                            sent=rows(sql.format("r.to_id", "r.from_id"), g.user["id"]))
 
 
+def complete_sale(listing_id, buyer_id, quantity):
+    """Take the pieces off the listing and record the new owner. The caller commits."""
+    # The quantity check and the subtraction are one statement, so two sales can never oversell a batch.
+    if not run("""UPDATE listings SET status=CASE WHEN quantity=?1 THEN 'sold' ELSE status END, quantity=quantity-?1
+            WHERE id=?2 AND status='live' AND quantity>=?1""", quantity, listing_id).rowcount:
+        db().rollback()
+        abort(409, "This listing is closed or does not have enough left.")
+    a = one("SELECT a.*, l.quantity left_qty FROM assessments a JOIN listings l ON l.assessment_id=a.id WHERE l.id=?", listing_id)
+    buyer = one("SELECT name FROM users WHERE id=?", buyer_id)["name"]
+    if not a["left_qty"]:
+        run("UPDATE assessments SET owner_id=? WHERE id=?", buyer_id if quantity == a["quantity"] else None, a["id"])
+    log(a["id"], f"{quantity} of {a['quantity']} sold to {buyer} for reuse")
+
+
 @app.post("/app/requests/<int:id>")
 @login_required
 def answer_request(id):
@@ -663,16 +678,7 @@ def answer_request(id):
     if not run("UPDATE requests SET status=?, reply=? WHERE id=? AND status='pending'", status, text("reply", 1000), id).rowcount:
         abort(409, "This request has already been answered.")
     if status == "accepted" and r["listing_id"]:
-        # The quantity check and the subtraction are one statement, so two sales can never oversell a batch.
-        if not run("""UPDATE listings SET status=CASE WHEN quantity=?1 THEN 'sold' ELSE status END, quantity=quantity-?1
-                WHERE id=?2 AND status='live' AND quantity>=?1""", r["quantity"], r["listing_id"]).rowcount:
-            db().rollback()
-            abort(409, "This listing is closed or does not have enough left to accept the request.")
-        a = one("SELECT a.*, l.quantity left_qty FROM assessments a JOIN listings l ON l.assessment_id=a.id WHERE l.id=?", r["listing_id"])
-        buyer = one("SELECT name FROM users WHERE id=?", r["from_id"])["name"]
-        if not a["left_qty"]:
-            run("UPDATE assessments SET owner_id=? WHERE id=?", r["from_id"] if r["quantity"] == a["quantity"] else None, a["id"])
-        log(a["id"], f"{r['quantity']} of {a['quantity']} sold to {buyer} for reuse")
+        complete_sale(r["listing_id"], r["from_id"], r["quantity"])
     notify(r["from_id"], f"{g.user['name']} {status} your request", "/app/requests")
     db().commit()
     return redirect(url_for("requests_page"))
@@ -818,8 +824,9 @@ def admin_analytics():
     return render_template("reports.html", stats=platform_stats(), platform=True)
 
 
-sys.modules.setdefault("app", sys.modules[__name__])  # age.py imports this file by name, also when it is run as a script
+sys.modules.setdefault("app", sys.modules[__name__])  # age.py and chat.py import this file by name, also when it is run as a script
 import age  # noqa: E402
+import chat  # noqa: E402, F401
 
 if __name__ == "__main__":
     # HOST=0.0.0.0 lets phones on the same Wi-Fi open the site and scan QR codes.
