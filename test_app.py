@@ -152,6 +152,12 @@ class Site(unittest.TestCase):
         self.assertIn("standard list", page)
         self.assertRegex(re.sub(r"\s+", " ", page), r"Recommended:</b> .*covers? all 50")
 
+    def test_public_entry_point_uses_https_and_the_visitor_address(self):
+        import wsgi
+        with mock.patch.object(wsgi, "app", lambda environ, start: environ):
+            environ = wsgi.application({"REMOTE_ADDR": "10.0.0.1", "HTTP_X_REAL_IP": "203.0.113.9", "wsgi.url_scheme": "http"}, None)
+        self.assertEqual((environ["wsgi.url_scheme"], environ["REMOTE_ADDR"]), ("https", "203.0.113.9"))
+
 
 if __name__ == "__main__":
     unittest.main()

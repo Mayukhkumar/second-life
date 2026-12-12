@@ -1,13 +1,15 @@
 """Fill an empty database with demo people and materials: python seed.py
 
-For local demos only. Every demo account uses the password below, the admin included.
+Every demo account, the admin included, gets the same random password. It is printed once at the end.
 """
+import secrets
+
 from werkzeug.security import generate_password_hash
 
 from app import DATA, app, db, log, one, run, save_assessment
 from logic import CITIES
 
-PASSWORD = "reuse-demo-2026"
+PASSWORD = secrets.token_urlsafe(12)
 
 # name, email, role, kind, city, km-ish offset in degrees, trade, rate, work radius
 PEOPLE = [
@@ -68,4 +70,4 @@ def seed():
 if __name__ == "__main__":
     with app.app_context():
         seed()
-    print("Demo data added. The accounts and their password are listed in seed.py.")
+    print(f"Demo data added. Sign in as admin@demo.test, or any other account in seed.py, with the password {PASSWORD}\nSave it now: it is not stored anywhere.")

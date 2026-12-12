@@ -12,7 +12,7 @@ python seed.py
 python app.py
 ```
 
-Open http://localhost:5000. `seed.py` adds demo people and materials to an empty database. The accounts and their shared password are at the top of that file. Skip it for a real site: those accounts include an admin.
+Open http://localhost:5000. `seed.py` adds demo people and materials to an empty database. It prints one random password for all of them, so save it. The accounts are listed in that file and include `admin@demo.test`.
 
 To make the first admin without demo data, sign up and then run:
 
@@ -41,6 +41,32 @@ All of this is in `logic.py`.
 - **Price:** a guide price per material, adjusted for the score and blended with similar listings once there are three. The guide prices and weights are hand-set estimates, not trained on sales data.
 - **Project matches:** 40% quality, 35% price, 25% distance.
 
-## Before it goes public
+## Put it online
 
-The app runs on Flask's development server. Put it behind a production server with HTTPS, set `HTTPS_ONLY=1` and `SECRET_KEY`, and back up the `instance` folder, which holds the database and photos. There is no password reset or online payment.
+These steps use a free [PythonAnywhere](https://www.pythonanywhere.com) account, which keeps the database and photos on disk. Replace `YOURNAME` with your username there.
+
+1. On the **Consoles** page open a **Bash** console and run:
+
+   ```
+   git clone https://github.com/Mayukhkumar/second-life.git
+   mkvirtualenv --python=/usr/bin/python3.13 second-life
+   cd ~/second-life
+   pip install -r requirements.txt
+   python seed.py
+   ```
+
+   Save the password it prints. To start empty instead, skip `seed.py` and make the first admin as shown above.
+2. On the **Web** page choose **Add a new web app**, **Manual configuration**, **Python 3.13**.
+3. Under **Virtualenv** enter `second-life`.
+4. Open the **WSGI configuration file** linked on that page, replace everything in it with this, and save:
+
+   ```
+   import sys
+   sys.path.insert(0, "/home/YOURNAME/second-life")
+   from wsgi import application
+   ```
+5. Turn on **Force HTTPS**, then press **Reload**.
+
+The site is at `https://YOURNAME.pythonanywhere.com`. A free site has 512 MB of space and is switched off after a month unless you renew it on the **Web** page.
+
+To update it, run `cd ~/second-life && git pull` in the console and press **Reload**. Back up the `instance` folder, which holds the database and photos. There is no password reset or online payment.
