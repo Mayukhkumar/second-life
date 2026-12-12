@@ -4,7 +4,7 @@
 
 {% macro units(n, material) %}{{ '{:,}'.format(n) }} {{ MATERIALS[material].unit }}{{ 's' if n != 1 }}{% endmacro %}
 
-{% macro picture(material, photo=None, alt='') %}{% if photo %}<img class="pic" src="{{ url_for('photo', name=photo) }}" alt="{{ alt }}" loading="lazy">{% else %}<div class="pic tex {{ material }}" role="img" aria-label="{{ MATERIALS[material].label }}, no photo added"></div>{% endif %}{% endmacro %}
+{% macro picture(material, photo=None, alt='') %}{% if photo %}<img class="pic" src="{{ url_for('photo', name=photo) }}" alt="{{ alt }}" loading="lazy">{% else %}<div class="pic tex {{ material }}" role="img" aria-label="{{ MATERIALS[material].label }}, sample image. The seller has not added a photo"></div>{% endif %}{% endmacro %}
 
 {% macro card(l) %}
 <a class="card lot" href="{{ url_for('listing', id=l.id) }}">
