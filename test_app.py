@@ -83,8 +83,14 @@ class Site(unittest.TestCase):
         with app.app_context():
             return one(sql, *args)
 
+    def photo(self):
+        data = io.BytesIO()
+        Image.new("RGB", (40, 40), "red").save(data, "PNG")
+        data.seek(0)
+        return data, "x.png"
+
     def new_batch(self, c, **change):
-        data = {**BEST, "material": "bricks", "title": "Test batch", "quantity": 10, **change}
+        data = {**BEST, "material": "bricks", "title": "Test batch", "quantity": 10, "photos": self.photo(), **change}
         return int(self.post(c, "/app/assessments/new", **data).location.rsplit("/", 1)[1])
 
     def test_every_page_opens(self):
@@ -118,10 +124,7 @@ class Site(unittest.TestCase):
 
     def test_sell_a_whole_batch(self):
         seller, admin, buyer = self.login("seller"), self.login("admin"), self.login("buyer")
-        photo = io.BytesIO()
-        Image.new("RGB", (40, 40), "red").save(photo, "PNG")
-        photo.seek(0)
-        a = self.new_batch(seller, photos=(photo, "x.png"))
+        a = self.new_batch(seller)
         self.assertIn("AI is off in tests.", seller.get(f"/app/assessments/{a}").text)
         self.post(seller, f"/app/assessments/{a}/list", price=7)
         l = self.db("SELECT id FROM listings WHERE assessment_id=?", a)["id"]
@@ -152,8 +155,9 @@ class Site(unittest.TestCase):
     def test_bad_input(self):
         c = self.login("seller")
         good = {**BEST, "material": "bricks", "title": "x", "quantity": 1}
+        self.assertIn("at least one photo", self.post(c, "/app/assessments/new", **good).text)
         for change in (dict(quantity=0), dict(quantity="many"), dict(material="gold"), dict(age=""), dict(photos=(io.BytesIO(b"not a photo"), "x.jpg"))):
-            self.assertEqual(self.post(c, "/app/assessments/new", **{**good, **change}).status_code, 400, change)
+            self.assertEqual(self.post(c, "/app/assessments/new", **{**good, "photos": self.photo(), **change}).status_code, 400, change)
 
     def test_project_builder_recommends_batches(self):
         c = self.login("buyer")
@@ -193,12 +197,6 @@ class Site(unittest.TestCase):
 
     def test_ai_detects_the_material_in_a_photo(self):
         c = self.login("seller")
-
-        def photo():
-            data = io.BytesIO()
-            Image.new("RGB", (40, 40), "red").save(data, "PNG")
-            data.seek(0)
-            return data, "x.png"
         with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": ""}):
             self.assertNotIn("data-detect", c.get("/app/assessments/new").text)
         with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "test"}):
@@ -206,11 +204,11 @@ class Site(unittest.TestCase):
         before = len(list(UPLOADS.iterdir()))
         found = dict(shows_material=True, material="steel", condition_score=80, damage=[], severe_damage=False, confidence="high", summary="Rods.")
         with mock.patch("ai._ask", return_value=found):
-            self.assertEqual(self.post(c, "/app/detect", photo=photo()).json["label"], "Steel / Iron")
-        self.assertIn("error", self.post(c, "/app/detect", photo=photo()).json)
+            self.assertEqual(self.post(c, "/app/detect", photo=self.photo()).json["label"], "Steel / Iron")
+        self.assertIn("error", self.post(c, "/app/detect", photo=self.photo()).json)
         self.assertEqual(len(list(UPLOADS.iterdir())), before)  # nothing left behind
         self.assertEqual(self.post(c, "/app/detect").status_code, 400)
-        self.assertEqual(self.post(app.test_client(), "/app/detect", photo=photo()).status_code, 302)
+        self.assertEqual(self.post(app.test_client(), "/app/detect", photo=self.photo()).status_code, 302)
 
     def test_public_entry_point_uses_https_and_the_visitor_address(self):
         import wsgi

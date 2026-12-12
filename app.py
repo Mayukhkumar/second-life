@@ -460,6 +460,8 @@ def new_assessment():
         batch = dict(title=text("title", 100, True), quantity=number("quantity", 1, 10**6), source=text("source"), previous_use=text("previous_use"),
                      made_year=number("made_year", 1800, time.localtime().tm_year, 0) or None)
         names = save_photos(request.files.getlist("photos"))
+        if not names:
+            abort(400, "Add at least one photo of the batch.")
         return redirect(url_for("assessment", id=save_assessment(g.user, material, answers, names=names, **batch)))
     return render_template("assess_new.html", questions=QUESTIONS, indicators=INDICATORS, max_photos=MAX_PHOTOS, ai_on=ai.ready(), year=time.localtime().tm_year)
 
