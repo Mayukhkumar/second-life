@@ -24,7 +24,7 @@ Run the tests with `python -m unittest`.
 
 ## Turn on the AI
 
-Detecting a material from a photo, photo checks and custom project plans use Claude. Set `ANTHROPIC_API_KEY` before starting the app, or save the key in `instance/anthropic.key`, which git ignores. Photos and project descriptions are then sent to the Claude API, and each call costs money. The app stops after 100 calls in 24 hours; change that with `AI_DAILY_LIMIT`, and set a spending limit in the Claude Console too.
+Detecting a material from a photo, photo checks and custom project plans use Claude. Set `ANTHROPIC_API_KEY` before starting the app, or save the key in `instance/anthropic.key`, which git ignores. Photos, project descriptions, uploaded laboratory reports and compared documents are then sent to the Claude API, and each call costs money. The app stops after 100 calls in 24 hours; change that with `AI_DAILY_LIMIT`, and set a spending limit in the Claude Console too.
 
 Without it the site still works: scores come from the questionnaire alone, and the project builder uses standard lists for treehouses, dog houses, sheds, greenhouses, furniture and walls.
 
@@ -37,6 +37,9 @@ A QR code holds the address the site was opened with, so one made on `localhost`
 All of this is in `logic.py`.
 
 - **Score:** condition 50, dismantling 12, age 10, connection 10, handling 10, maintenance 8. Photos count for 30% of the total when the photo check runs.
+- **Age verification:** every passport has an Age Verification tab. The owner adds manufacturing, installation and recovery dates, documents and laboratory reports. Only an engineer or admin who does not own the batch can mark a date Verified or Estimated. Second Life does not test materials itself. Documents are private, stored in `instance/evidence`. The dating advice in `logic.py` is general guidance, so have a qualified engineer check it.
+- **Date checks:** fixed rules flag clear contradictions, and AI can suggest more. Neither changes a date.
+- **PDF passport:** made by `passport_pdf.py` with the DejaVu font in `fonts`. It has no Hindi or Kannada letters.
 - **Result:** below 40 is not recommended. Below 65, or any sign of cracks, water damage or a photo mismatch, goes to an engineer. Everything else can be listed once an admin approves it.
 - **Price:** a guide price per material, adjusted for the score and blended with similar listings once there are three. The guide prices and weights are hand-set estimates, not trained on sales data.
 - **Project matches:** 40% quality, 35% price, 25% distance.
@@ -69,4 +72,4 @@ These steps use a free [PythonAnywhere](https://www.pythonanywhere.com) account,
 
 The site is at `https://YOURNAME.pythonanywhere.com`. A free site has 512 MB of space and is switched off after a month unless you renew it on the **Web** page.
 
-To update it, run `cd ~/second-life && git pull` in the console and press **Reload**. Back up the `instance` folder, which holds the database and photos. There is no password reset or online payment.
+To update it, run `workon second-life`, then `cd ~/second-life && git pull && pip install -r requirements.txt` in the console, and press **Reload**. New tables are added by themselves at the next start. Back up the `instance` folder, which holds the database and photos. There is no password reset or online payment.

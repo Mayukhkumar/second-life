@@ -30,7 +30,7 @@
 
 
 {% macro profile(u) %}
-<label>Name <small>Shown on your listings and material passports</small><input name="name" required maxlength="80" autocomplete="name" value="{{ request.form.get('name', u.name if u else '') }}"></label>
+<label>Name <small>Shown on your listings, and to signed-in visitors on material passports</small><input name="name" required maxlength="80" autocomplete="name" value="{{ request.form.get('name', u.name if u else '') }}"></label>
 <label>I am {% set kind = request.form.get('kind', u.kind if u else request.args.get('kind', 'individual')) %}
   <select name="kind" data-kind>{% for v, t in [('individual', 'An individual'), ('company', 'A construction company or contractor'), ('worker', 'A carpenter, plumber or other worker')] %}<option value="{{ v }}"{{ ' selected' if v == kind }}>{{ t }}</option>{% endfor %}</select></label>
 <fieldset class="worker" data-worker><legend>Your work</legend><div class="cols">

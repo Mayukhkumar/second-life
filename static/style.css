@@ -102,6 +102,8 @@ body > main > .flash { width: min(1160px, 100% - 2rem); margin: 1rem auto 0; }
 .tex.concrete { background: radial-gradient(#7c827d 1px, transparent 1.6px) 0 0 / 11px 13px, radial-gradient(#a7ada8 1px, transparent 1.6px) 5px 4px / 17px 15px, #8f9590; }
 .tex.glass { background: linear-gradient(115deg, #fff0 30%, #ffffff59 31% 38%, #fff0 39% 44%, #ffffff3d 45% 47%, #fff0 48%), linear-gradient(160deg, #6fb0b0, #2f6670); }
 .tex.tiles { background: linear-gradient(45deg, #2d6f78 25%, #0000 25% 75%, #2d6f78 75%) 0 0 / 44px 44px, linear-gradient(#12343a 2px, #0000 2px) 0 0 / 44px 44px, linear-gradient(90deg, #12343a 2px, #0000 2px) 0 0 / 44px 44px, #dfd6c2; }
+.tex.ceramics { background: linear-gradient(115deg, #fff0 40%, #ffffff8c 41% 47%, #fff0 48%), linear-gradient(160deg, #f4f1ea, #cfd8d8); }
+.tex.plastic { background: repeating-linear-gradient(90deg, #4d8fc4 0 26px, #7db4de 26px 32px, #3f7fb3 32px 36px); }
 .tex.other { background: repeating-linear-gradient(45deg, #cfd6df 0 12px, #dde3ea 12px 24px); }
 
 /* landing */
@@ -259,6 +261,25 @@ legend { font-size: 1.4rem; margin-bottom: 1rem; padding: 0; font-weight: 700; }
 .passport header p { margin: 0; background: var(--panel); padding: .4rem 1.5rem; font-weight: 600; border-radius: 0 6px 0 0; }
 .top-row { align-items: start; margin-bottom: 1rem; }
 .top-row > div:first-child { flex: 1 1 220px; }
+
+/* age verification */
+.page > .tabs { margin-bottom: 1.2rem; }
+.page > .tabs a { flex: 0 1 180px; text-align: center; }
+.age-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: .9rem; margin: 1.2rem 0; }
+.age-card { border: 1px solid var(--line); border-top: 4px solid #aeb6c1; border-radius: 4px; padding: .9rem 1rem; }
+.age-card.verified { border-top-color: var(--green); } .age-card.estimated { border-top-color: #f0a020; }
+.age-card h3 { font-size: 1rem; font-weight: 400; color: var(--muted); }
+.age-card .when { font-size: 1.1rem; font-weight: 600; margin: .3rem 0 .6rem; overflow-wrap: anywhere; }
+.age-card .muted { font-size: .9rem; margin: .6rem 0 0; }
+.badge.verified, .badge.accepted, .badge.resolved { background: #ddf3e4; color: #0f5c2b; }
+.badge.estimated { background: #ffedcc; color: #7d4300; }
+.badge.open { background: #fde0dc; color: #96231a; }
+.finding { border: 1px solid var(--line); border-left: 4px solid #aeb6c1; border-radius: 4px; padding: 1rem 1.2rem; margin-bottom: 1rem; }
+.finding.open { border-left-color: var(--red); } .finding.pending { border-left-color: #f0a020; } .finding.resolved, .finding.accepted { border-left-color: var(--green); }
+.finding p { margin: .5rem 0; }
+.finding .facts { margin-bottom: .5rem; }
+.method { border-bottom: 1px solid var(--line); padding: .7rem 0; }
+.method p { margin: .6rem 0 0; }
 
 @media (max-width: 860px) {
   .detail, .market { grid-template-columns: minmax(0, 1fr); gap: 2rem; }

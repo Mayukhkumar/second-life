@@ -1,0 +1,11 @@
+{% extends 'base.html' %}{% import '_age.html' as v with context %}{% block title %}Age verification: {{ a.title }}{% endblock %}
+{% block main %}<div class="wrap narrow page">{{ v.tabs(a.token, 'age') }}<article class="passport"><header class="tex {{ a.material }}"><p>Age verification</p></header>
+<h1>{{ a.title }}</h1><p class="muted">{{ MATERIALS[a.material].label }}, batch {{ code }}</p>
+{{ v.cards(dates, age, age_status, assessed, waiting) }}
+{% if findings %}<h2>Discrepancies</h2>{% for f in findings %}<div class="finding {{ f.status }}">{{ v.finding(f) }}</div>{% endfor %}{% endif %}
+<h2>Lifecycle</h2>{{ v.lifeline(line) }}
+<h2>Laboratory reports</h2>{% for r in reports %}<div class="finding accepted">{{ v.report(r) }}</div>{% else %}<p class="muted">No laboratory report has been accepted for this batch.</p>{% endfor %}
+<h2>Ways to date this material</h2>{{ v.methods(methods) }}
+<h2>Verification history</h2>{% if trail %}<ol class="timeline">{% for t in trail %}<li><time>{{ t.created[:10] }}</time><span>{{ t.action }} by an {{ t.role }}. {{ t.detail }} {{ t.reason }}</span></li>{% endfor %}</ol>{% else %}<p class="muted">Nothing has been reviewed yet.</p>{% endif %}
+<h2>Limits</h2><ul>{% for d in disclaimers %}<li>{{ d }}</li>{% endfor %}</ul></article>
+<p class="actions noprint"><a class="btn" href="{{ url_for('passport_file', token=a.token) }}">Download passport (PDF)</a>{% if manage %}<a class="btn quiet" href="{{ url_for('age_page', id=a.id) }}">Add or review evidence</a>{% endif %}</p></div>{% endblock %}

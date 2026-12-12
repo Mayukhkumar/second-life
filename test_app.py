@@ -61,7 +61,8 @@ class Site(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         with app.app_context():
-            seed.seed()
+            if not one("SELECT 1 FROM users"):
+                seed.seed()
 
     def setUp(self):
         no_ai = mock.patch("ai._ask", return_value={"error": "AI is off in tests."})
@@ -102,9 +103,9 @@ class Site(unittest.TestCase):
                 self.assertEqual(admin.get(rule.rule).status_code, 200, rule.rule)
                 self.assertEqual(guest.get(rule.rule).status_code, 200 if rule.rule in public else 302, rule.rule)
         token = self.db("SELECT token FROM assessments")["token"]
-        for url in ("/marketplace/1", f"/passport/{token}", "/marketplace?q=door&near=Mysuru&radius=200&grade=B&sort=price"):
+        for url in ("/marketplace/1", f"/passport/{token}", f"/passport/{token}/age", f"/passport/{token}/passport.pdf", "/marketplace?q=door&near=Mysuru&radius=200&grade=B&sort=price"):
             self.assertEqual(guest.get(url).status_code, 200, url)
-        for url in ("/app/assessments/1", project):
+        for url in ("/app/assessments/1", "/app/assessments/1/age", project):
             self.assertEqual(admin.get(url).status_code, 200, url)
 
     def test_access_rules(self):
@@ -143,7 +144,8 @@ class Site(unittest.TestCase):
         self.assertEqual(self.db("SELECT status, quantity FROM listings WHERE id=?", l), {"status": "sold", "quantity": 0})
         self.assertIn("seller@demo.test", buyer.get("/app/requests").text)
         passport = app.test_client().get(f"/passport/{self.db('SELECT token FROM assessments WHERE id=?', a)['token']}").text
-        self.assertRegex(passport, r"Current owner</dt><dd>Demo Buyer")
+        self.assertRegex(passport, r"Current owner</dt><dd>A buyer")
+        self.assertNotRegex(passport, "Demo (Buyer|Seller)")  # no names for visitors who are not signed in
 
     def test_inspection_opens_the_way_to_list(self):
         seller, engineer = self.login("seller"), self.login("engineer")

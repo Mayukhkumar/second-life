@@ -1,7 +1,9 @@
 import json
 import os
+import re
 import secrets
 import sqlite3
+import sys
 import time
 from functools import wraps
 from pathlib import Path
@@ -14,8 +16,8 @@ from werkzeug.exceptions import HTTPException
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import ai
-from logic import (CITIES, GRADES, INDICATORS, MATERIALS, QUESTIONS, TRADES, assess, grade, haul_radius, km, match,
-                   price_range, score_answers, template_plan)
+from logic import (CITIES, GRADES, INDICATORS, MATERIALS, QUESTIONS, TRADES, assess, batch_code, grade, haul_radius, km, match,
+                   price_range, score_answers, dating_methods, template_plan)
 
 ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("SECOND_LIFE_DATA") or ROOT / "instance").resolve()
@@ -56,6 +58,12 @@ else:
         setup.executescript("""ALTER TABLE requests ADD COLUMN project_id INTEGER REFERENCES projects(id) ON DELETE SET NULL;
             CREATE UNIQUE INDEX one_application ON requests(from_id, project_id);""")
     setup.close()
+setup = sqlite3.connect(DB)
+setup.executescript((ROOT / "schema_age.sql").read_text())
+setup.executemany("INSERT OR IGNORE INTO dating_recommendations(assessment_id,method) VALUES(?,?)",
+                  [(id, m) for id, material in setup.execute("SELECT id, material FROM assessments").fetchall() for m in dating_methods(material)])
+setup.commit()
+setup.close()
 
 
 def db():
@@ -221,8 +229,27 @@ def photos(assessment_id):
     return [r["filename"] for r in rows("SELECT filename FROM photos WHERE assessment_id=? ORDER BY id", assessment_id)]
 
 
+PASSPORT = """SELECT a.*, o.name owner, l.id listing_id, l.status listing_status FROM assessments a LEFT JOIN users o ON o.id=a.owner_id
+    LEFT JOIN listings l ON l.assessment_id=a.id WHERE a.token=?"""
+
+
+def history(assessment_id, names=False):
+    """Passport history. Visitors who are not signed in see roles instead of people's names."""
+    events = rows("SELECT * FROM events WHERE assessment_id=? ORDER BY id", assessment_id)
+    if not names:
+        for e in events:
+            e["text"] = re.sub(r"^Assessed by .*(: \d+/100, grade )", r"Assessed by the seller\1", e["text"], flags=re.S)
+            e["text"] = re.sub(r"^Inspected by .*?(: (?:potentially reusable|not recommended)\. )", r"Inspected by an engineer\1", e["text"], flags=re.S)
+            e["text"] = re.sub(r"^(\d+ of \d+ sold to ).* for reuse$", r"\1a buyer for reuse", e["text"], flags=re.S)
+    return events
+
+
+def qr_code(token):
+    return segno.make(url_for("passport", token=token, _external=True), error="m")
+
+
 def qr(token):
-    return Markup(segno.make(url_for("passport", token=token, _external=True), error="m").svg_inline(scale=4, border=2, light="#fff"))
+    return Markup(qr_code(token).svg_inline(scale=4, border=2, light="#fff"))
 
 
 @app.get("/")
@@ -273,10 +300,11 @@ def listing(id):
 
 @app.get("/passport/<token>")
 def passport(token):
-    a = get_or_404("""SELECT a.*, o.name owner, l.id listing_id, l.status listing_status FROM assessments a LEFT JOIN users o ON o.id=a.owner_id
-        LEFT JOIN listings l ON l.assessment_id=a.id WHERE a.token=?""", token)
+    a = get_or_404(PASSPORT, token)
+    if a["owner"] and not g.user:
+        a["owner"] = "The seller" if a["owner_id"] == a["user_id"] else "A buyer"
     return render_template("passport.html", a=a, age=QUESTIONS[0][3][json.loads(a["answers"])["age"]][0], photos=photos(a["id"]),
-                           events=rows("SELECT * FROM events WHERE assessment_id=? ORDER BY id", a["id"]), qr=qr(token))
+                           events=history(a["id"], names=bool(g.user)), dates=age.current_dates(a["id"]), code=batch_code(a["id"]), qr=qr(token))
 
 
 @app.get("/photos/<name>")
@@ -443,6 +471,8 @@ def save_assessment(user, material, answers, title, quantity, source="", previou
              made_year, json.dumps(answers), json.dumps(report) if report else None, score, status, json.dumps(reasons)).lastrowid
     for n in names:
         run("INSERT INTO photos(assessment_id,filename) VALUES(?,?)", id, n)
+    for m in dating_methods(material):
+        run("INSERT INTO dating_recommendations(assessment_id,method) VALUES(?,?)", id, m)
     log(id, f"Assessed by {user['name']}: {score}/100, grade {grade(score)}, {STATUS[status].lower()}")
     if status == "needs_inspection":
         notify_staff(f"Inspection needed: {title}", "/admin/inspections", ("admin", "engineer"))
@@ -787,6 +817,9 @@ def admin_users():
 def admin_analytics():
     return render_template("reports.html", stats=platform_stats(), platform=True)
 
+
+sys.modules.setdefault("app", sys.modules[__name__])  # age.py imports this file by name, also when it is run as a script
+import age  # noqa: E402
 
 if __name__ == "__main__":
     # HOST=0.0.0.0 lets phones on the same Wi-Fi open the site and scan QR codes.
