@@ -2,12 +2,13 @@
 
 Every demo account, the admin included, gets the same random password. It is printed once at the end.
 """
+import json
 import secrets
 
 from werkzeug.security import generate_password_hash
 
 from app import DATA, app, db, log, one, run, save_assessment
-from logic import CITIES
+from logic import CITIES, template_plan
 
 PASSWORD = secrets.token_urlsafe(12)
 
@@ -48,6 +49,22 @@ BATCHES = [
 ]
 
 
+# owner, description, trades. The name and material list come from the standard plans when one fits.
+JOBS = [
+    ("buyer", "Treehouse for two children in a mango tree, about 6 x 6 ft", ["Carpenter"]),
+    ("buyer", "Garden shed with brick walls and a tiled roof", ["Mason", "Carpenter", "Labourer"]),
+    ("lakeview", "Take down an old apartment interior and save the doors, pipes and wiring", ["Dismantling crew", "Plumber", "Electrician", "Labourer"]),
+    ("northside", "Steel gate and railing from reused rods, then painted", ["Welder", "Painter"]),
+]
+
+
+def add_jobs():
+    for who, description, trades in JOBS:
+        plan = template_plan(description) or dict(name=description.split(",")[0][:60], items=[], source="manual")
+        run("INSERT INTO projects(user_id,description,name,plan) SELECT id,?,?,? FROM users WHERE email=?",
+            description, plan["name"], json.dumps({**plan, "trades": trades, "hiring": True}), f"{who}@demo.test")
+
+
 def seed():
     if one("SELECT 1 FROM users"):
         raise SystemExit(f"The database in {DATA} already has data. Nothing was changed.")
@@ -64,6 +81,7 @@ def seed():
             assert status == "reusable", f"{title} came out as {status}"
             run("INSERT INTO listings(assessment_id,seller_id,description,price,quantity,status) VALUES(?,?,?,?,?,'live')", id, user["id"], description, price, pieces)
             log(id, "Approved for the marketplace")
+    add_jobs()
     db().commit()
 
 

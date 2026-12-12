@@ -1,0 +1,8 @@
+{% extends 'app.html' %}{% import '_m.html' as m with context %}{% block title %}Find work | Second Life{% endblock %}
+{% macro job(j) %}<article class="request"><div class="split"><h3>{{ j.name }}</h3>{% if j.applied %}{{ m.badge(j.applied) }}{% endif %}</div>
+<p class="muted">{{ j.owner }} in {{ j.city }}, {{ '%.0f'|format(j.distance) }} km away, posted {{ j.created[:10] }}</p><p class="prose">{{ j.description }}</p>
+{% if j.applied %}<p><a href="{{ url_for('requests_page') }}">See your request</a></p>{% else %}<details><summary>Ask for this job</summary><form method="post" action="{{ url_for('apply_for_job', id=j.id) }}">{{ csrf }}<label>Message <small>Optional. Say when you are free.</small><textarea name="message" rows="3" maxlength="1000"></textarea></label><button class="btn">Send to {{ j.owner }}</button></form></details>{% endif %}</article>{% endmacro %}
+{% block main %}<h1>Work for you</h1><p>{{ user.trade }} in {{ user.city }}{% if user.rate %}, {{ user.rate|inr }} a day{% endif %}, travels up to {{ user.work_radius }} km. <a href="{{ url_for('settings') }}">Change</a></p>
+{% if waiting %}<p class="flash"><a href="{{ url_for('requests_page') }}">{{ waiting }} {{ 'people want' if waiting != 1 else 'person wants' }} to hire you</a></p>{% endif %}
+<h2>Jobs near you</h2>{% for j in near %}{{ job(j) }}{% else %}{{ m.empty('No open ' ~ user.trade|lower ~ ' jobs within ' ~ user.work_radius ~ ' km right now. You get an alert when one is posted, and people can hire you from the Workers page.') }}{% endfor %}
+{% if far %}<h2>Further away</h2>{% for j in far %}{{ job(j) }}{% endfor %}{% endif %}{% endblock %}

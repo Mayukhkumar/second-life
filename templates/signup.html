@@ -1,5 +1,5 @@
 {% extends 'base.html' %}{% import '_m.html' as m with context %}{% block title %}Sign up | Second Life{% endblock %}
-{% block main %}<div class="wrap narrow page"><h1>Create your account</h1><p>One account lets you sell, buy and plan projects.</p><form method="post" action="{{ url_for('signup') }}" class="panel">{{ csrf }}
+{% block main %}<div class="wrap narrow page"><h1>Create your account</h1><p>One account lets you sell, buy, plan projects and find work.</p><form method="post" action="{{ url_for('signup') }}" class="panel">{{ csrf }}
 {{ m.profile(None) }}
 <label>Email<input name="email" type="email" required maxlength="200" autocomplete="username" value="{{ request.form.get('email', '') }}"></label>
 <label>Password <small>At least 8 characters</small><input name="password" type="password" required minlength="8" autocomplete="new-password"></label>

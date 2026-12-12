@@ -17,7 +17,7 @@
     <a href="{{ url_for(end) }}"{{ ' aria-current=page' if request.endpoint == end }}>{{ label }}</a>{% endfor %}</nav>
   <div class="account">{% if user %}
     <a href="{{ url_for('notifications') }}">Alerts{% if unread %} <b class="count">{{ unread }}</b>{% endif %}</a>
-    <a class="btn" href="{{ url_for('dashboard') }}">Dashboard</a>{% else %}
+    <a class="btn" href="{{ url_for('dashboard') }}">{{ 'Find work' if user.kind == 'worker' else 'Dashboard' }}</a>{% else %}
     <a href="{{ url_for('login') }}">Log in</a><a class="btn" href="{{ url_for('signup') }}">Sign up</a>{% endif %}</div>
 </div></header>
 {% block shell %}<main id="main">{% include '_flash.html' %}{% block main %}{% endblock %}</main>{% endblock %}

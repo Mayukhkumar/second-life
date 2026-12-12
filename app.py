@@ -46,6 +46,13 @@ if not DB.exists():
     setup = sqlite3.connect(DB)
     setup.executescript((ROOT / "schema.sql").read_text())
     setup.close()
+else:
+    # Databases made before workers could ask for jobs.
+    setup = sqlite3.connect(DB)
+    if "project_id" not in [c[1] for c in setup.execute("PRAGMA table_info(requests)")]:
+        setup.executescript("""ALTER TABLE requests ADD COLUMN project_id INTEGER REFERENCES projects(id) ON DELETE SET NULL;
+            CREATE UNIQUE INDEX one_application ON requests(from_id, project_id);""")
+    setup.close()
 
 
 def db():
@@ -386,6 +393,11 @@ def platform_stats():
 @login_required
 def dashboard():
     uid = g.user["id"]
+    if g.user["kind"] == "worker":
+        jobs = jobs_for(g.user)
+        return render_template("work.html", near=[j for j in jobs if j["distance"] <= g.user["work_radius"]],
+            far=[j for j in jobs if j["distance"] > g.user["work_radius"]],
+            waiting=one("SELECT COUNT(*) n FROM requests WHERE to_id=? AND status='pending'", uid)["n"])
     return render_template("dashboard.html", stats=stats_for(uid),
         recent=rows("SELECT * FROM assessments WHERE user_id=? ORDER BY id DESC LIMIT 5", uid),
         waiting=one("SELECT COUNT(*) n FROM requests WHERE to_id=? AND status='pending'", uid)["n"],
@@ -557,11 +569,37 @@ def hire(id):
     return redirect(url_for("requests_page"))
 
 
+def jobs_for(worker):
+    """Posted projects that need this worker's trade, nearest first."""
+    posted = rows("""SELECT p.id, p.name, p.description, p.plan, p.created, p.user_id, u.name owner, u.city, u.lat, u.lon, r.status applied
+        FROM projects p JOIN users u ON u.id=p.user_id LEFT JOIN requests r ON r.project_id=p.id AND r.from_id=?1
+        WHERE p.user_id!=?1 AND u.active=1 ORDER BY p.id DESC""", worker["id"])
+    plans = [(p, json.loads(p["plan"])) for p in posted]
+    return sorted(with_distance([p for p, plan in plans if plan.get("hiring") and worker["trade"] in plan["trades"]], (worker["lat"], worker["lon"])),
+                  key=lambda j: j["distance"])
+
+
+@app.post("/app/jobs/<int:id>/apply")
+@login_required
+def apply_for_job(id):
+    job = next((j for j in jobs_for(g.user) if j["id"] == id), None) if g.user["kind"] == "worker" else None
+    if not job:
+        abort(404)
+    try:
+        run("INSERT INTO requests(from_id,to_id,message,project_id) VALUES(?,?,?,?)", g.user["id"], job["user_id"], text("message", 1000), id)
+    except sqlite3.IntegrityError:
+        abort(409, "You have already asked for this job.")
+    notify(job["user_id"], f"{g.user['name']} ({g.user['trade'].lower()}) wants to work on {job['name']}", "/app/requests")
+    db().commit()
+    flash(f"Sent to {job['owner']}. You get their contact details once they accept.")
+    return redirect(url_for("dashboard"))
+
+
 @app.get("/app/requests")
 @login_required
 def requests_page():
-    sql = """SELECT r.*, a.title, a.material, u.name other, u.email, u.phone, u.city FROM requests r LEFT JOIN listings l ON l.id=r.listing_id
-        LEFT JOIN assessments a ON a.id=l.assessment_id JOIN users u ON u.id={} WHERE {}=? ORDER BY r.id DESC"""
+    sql = """SELECT r.*, a.title, a.material, p.name project, u.name other, u.email, u.phone, u.city, u.trade, u.rate FROM requests r LEFT JOIN listings l ON l.id=r.listing_id
+        LEFT JOIN assessments a ON a.id=l.assessment_id LEFT JOIN projects p ON p.id=r.project_id JOIN users u ON u.id={} WHERE {}=? ORDER BY r.id DESC"""
     return render_template("requests.html", received=rows(sql.format("r.from_id", "r.to_id"), g.user["id"]),
                            sent=rows(sql.format("r.to_id", "r.from_id"), g.user["id"]))
 
@@ -616,6 +654,19 @@ def project(id):
             db().commit()
             flash("Project deleted.")
             return redirect(url_for("projects"))
+        if request.form.get("action") in ("post_job", "close_job"):
+            hiring = request.form["action"] == "post_job"
+            trades = [t for t in TRADES if t in request.form.getlist("trades")] if hiring else plan["trades"]
+            if hiring and not trades:
+                abort(400, "Choose at least one trade.")
+            run("UPDATE projects SET plan=? WHERE id=?", json.dumps({**plan, "trades": trades, "hiring": hiring}), id)
+            if hiring and not plan.get("hiring"):
+                for w in with_distance(rows(WORKERS), (g.user["lat"], g.user["lon"])):
+                    if w["id"] != g.user["id"] and w["trade"] in trades and w["distance"] <= w["work_radius"]:
+                        notify(w["id"], f"New job near you: {p['name']}", "/app/dashboard")
+            db().commit()
+            flash("Job posted. Workers who ask for it appear under Requests." if hiring else "Job closed. Workers no longer see it.")
+            return redirect(url_for("project", id=id))
         f = request.form
         lines = zip(f.getlist("item_material"), f.getlist("item_quantity"), f.getlist("item_grade"), f.getlist("item_purpose"))
         items = [dict(material=m, quantity=int(q), min_grade=gr, purpose=why[:100]) for m, q, gr, why in lines

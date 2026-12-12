@@ -20,15 +20,18 @@ CREATE TABLE listings(
   quantity INTEGER NOT NULL CHECK(quantity>=0),
   status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN('pending','live','rejected','withdrawn','sold')),
   created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
--- listing_id NULL means a hire request to a worker
+-- listing_id NULL means work: a hire request to a worker, or with project_id a worker asking for that job
 CREATE TABLE requests(
   id INTEGER PRIMARY KEY, listing_id INTEGER REFERENCES listings(id), from_id INTEGER NOT NULL REFERENCES users(id), to_id INTEGER NOT NULL REFERENCES users(id),
   quantity INTEGER, price INTEGER, message TEXT NOT NULL DEFAULT '', reply TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN('pending','accepted','declined')),
-  created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+  created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  project_id INTEGER REFERENCES projects(id) ON DELETE SET NULL);
+CREATE UNIQUE INDEX one_application ON requests(from_id, project_id);
 CREATE TABLE projects(
   id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), description TEXT NOT NULL, name TEXT NOT NULL,
-  plan TEXT NOT NULL, radius INTEGER NOT NULL DEFAULT 50, created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+  plan TEXT NOT NULL, -- JSON; "hiring" is true while the job is shown to workers
+  radius INTEGER NOT NULL DEFAULT 50, created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE notifications(
   id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), text TEXT NOT NULL, link TEXT NOT NULL,
   seen INTEGER NOT NULL DEFAULT 0, created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);

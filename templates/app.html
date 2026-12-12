@@ -2,6 +2,7 @@
 {% block shell %}<div class="wrap shell">
 <nav class="side" aria-label="Your account">
 {% set groups = [('Your work', [('dashboard', 'Overview'), ('assessments', 'Assessments'), ('projects', 'Project builder'), ('inventory', 'Inventory'), ('my_listings', 'My listings'), ('requests_page', 'Requests'), ('reports', 'Reports'), ('settings', 'Settings')])] %}
+{% if user.kind == 'worker' %}{% set groups = [('Your work', [('dashboard', 'Find work'), ('requests_page', 'Requests'), ('settings', 'Settings')]), ('Buy and sell', [('assessments', 'Assessments'), ('projects', 'Project builder'), ('inventory', 'Inventory'), ('my_listings', 'My listings'), ('reports', 'Reports')])] %}{% endif %}
 {% if user.role == 'admin' %}{% set groups = groups + [('Admin', [('admin', 'Admin overview'), ('admin_assessments', 'Assessment review'), ('admin_inspections', 'Inspections'), ('admin_listings', 'Listing review'), ('admin_users', 'Users'), ('admin_analytics', 'Platform statistics')])] %}
 {% elif user.role == 'engineer' %}{% set groups = groups + [('Engineer', [('admin_assessments', 'Assessment review'), ('admin_inspections', 'Inspections')])] %}{% endif %}
 {% for name, links in groups %}<h2>{{ name }}</h2><ul>{% for end, label in links %}<li><a href="{{ url_for(end) }}"{{ ' aria-current=page' if request.endpoint == end }}>{{ label }}</a></li>{% endfor %}</ul>{% endfor %}

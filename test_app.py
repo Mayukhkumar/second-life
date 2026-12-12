@@ -80,7 +80,7 @@ class Site(unittest.TestCase):
 
     def test_every_page_opens(self):
         admin, guest = self.login("admin"), app.test_client()
-        self.post(admin, "/app/projects", description="a dog house")
+        project = self.post(admin, "/app/projects", description="a dog house").location
         public = {"/", "/about", "/how-it-works", "/marketplace", "/workers", "/login", "/signup"}
         for rule in app.url_map.iter_rules():
             if "GET" in rule.methods and not rule.arguments:
@@ -89,7 +89,7 @@ class Site(unittest.TestCase):
         token = self.db("SELECT token FROM assessments")["token"]
         for url in ("/marketplace/1", f"/passport/{token}", "/marketplace?q=door&near=Mysuru&radius=200&grade=B&sort=price"):
             self.assertEqual(guest.get(url).status_code, 200, url)
-        for url in ("/app/assessments/1", "/app/projects/1"):
+        for url in ("/app/assessments/1", project):
             self.assertEqual(admin.get(url).status_code, 200, url)
 
     def test_access_rules(self):
@@ -151,6 +151,36 @@ class Site(unittest.TestCase):
         page = c.get(self.post(c, "/app/projects", description="I want a treehouse").location).text
         self.assertIn("standard list", page)
         self.assertRegex(re.sub(r"\s+", " ", page), r"Recommended:</b> .*covers? all 50")
+
+    def test_a_new_worker_sees_jobs_and_can_ask_for_one(self):
+        buyer, worker = self.login("buyer"), app.test_client()
+        signup = dict(name="Asha", password="long enough", kind="worker", trade="Painter", rate=900, work_radius=25, city="Pune")
+        page = worker.get(self.post(worker, "/signup", email="asha@demo.test", **signup).location).text
+        self.assertIn("Work for you", page)
+        self.assertNotIn("New assessment", page)
+        self.assertRegex(page, r"(?s)No open painter jobs within 25 km.*Further away.*Steel gate")
+        self.assertNotIn("Treehouse", page)  # needs a carpenter
+
+        url = self.post(buyer, "/app/projects", description="Paint my shed").location
+        job = int(url.rsplit("/", 1)[1])
+        self.assertNotIn("Paint my shed", worker.get("/app/dashboard").text)  # private until posted
+        self.assertEqual(self.post(worker, f"/app/jobs/{job}/apply").status_code, 404)
+        self.assertEqual(self.post(buyer, url, action="post_job").status_code, 400)
+        self.post(buyer, url, action="post_job", trades="Painter")
+        page = worker.get("/app/dashboard").text
+        self.assertIn("Paint my shed", page)
+        self.assertNotIn("buyer@demo.test", page)
+        self.assertEqual(self.post(buyer, f"/app/jobs/{job}/apply").status_code, 404)  # not a worker
+        self.assertEqual(self.post(worker, f"/app/jobs/{job}/apply", message="Free on Monday").status_code, 302)
+        self.assertEqual(self.post(worker, f"/app/jobs/{job}/apply").status_code, 409)
+
+        self.assertIn("Free on Monday", buyer.get("/app/requests").text)
+        self.post(buyer, f"/app/requests/{self.db('SELECT id FROM requests WHERE project_id=?', job)['id']}", action="accepted")
+        self.assertIn("buyer@demo.test", worker.get("/app/requests").text)
+        self.post(buyer, url, action="close_job")
+        self.assertNotIn("Paint my shed", worker.get("/app/dashboard").text)
+        self.assertEqual(self.post(buyer, url, action="delete").status_code, 302)
+        self.assertEqual(worker.get("/app/requests").status_code, 200)
 
     def test_public_entry_point_uses_https_and_the_visitor_address(self):
         import wsgi
